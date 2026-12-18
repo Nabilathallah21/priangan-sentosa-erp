@@ -1,5 +1,5 @@
-import { BossResetRequestModal } from "@/components/auth/BossResetRequestModal";
 "use client";
+import { BossResetRequestModal } from "@/components/auth/BossResetRequestModal";
 
 import { useState } from "react";
 import { signIn } from "next-auth/react";
