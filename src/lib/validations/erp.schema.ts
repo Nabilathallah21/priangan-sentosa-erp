@@ -112,6 +112,7 @@ export const paymentSchema = z.object({
 
 export const monthlySalarySchema = z.object({
   monthKey: z.string().regex(/^\d{4}-\d{2}$/, "Format bulan harus YYYY-MM"),
+  paymentDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Format tanggal harus YYYY-MM-DD"),
   totalAmount: z.coerce.number().int().min(0, "Total gaji tidak boleh negatif"),
   notes: z.string().optional(),
 });

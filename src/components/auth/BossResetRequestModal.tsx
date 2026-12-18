@@ -1,0 +1,127 @@
+"use client";
+
+import { useState } from "react";
+import { requestPasswordResetToBossAction } from "@/server/actions/password-reset.actions";
+
+export function BossResetRequestModal() {
+  const [open, setOpen] = useState(false);
+  const [identifier, setIdentifier] = useState("");
+  const [reason, setReason] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [feedback, setFeedback] = useState<string | null>(null);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setFeedback(null);
+    setErrorMsg(null);
+    setLoading(true);
+
+    const res = await requestPasswordResetToBossAction({
+      identifier,
+      reason: reason.trim() || undefined,
+    });
+
+    setLoading(false);
+    if (!res.ok) {
+      setErrorMsg(res.error?.message || "Gagal mengirim permintaan reset.");
+      return;
+    }
+
+    setFeedback(res.data.message);
+    setIdentifier("");
+    setReason("");
+  }
+
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => {
+          setFeedback(null);
+          setErrorMsg(null);
+          setOpen(true);
+        }}
+        className="text-sm font-medium text-blue-900 hover:underline"
+      >
+        Lupa password? Minta reset ke BOSS
+      </button>
+
+      {open && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
+          <div className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-6 shadow-lg">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h2 className="text-base font-semibold text-slate-900">Request Reset Password</h2>
+                <p className="mt-1 text-xs text-slate-600">
+                  Link reset sekali pakai akan dikirim ke email BOSS (bukan ke email Anda).
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setOpen(false)}
+                className="rounded px-2 py-1 text-xs text-slate-500 hover:bg-slate-100"
+              >
+                Tutup
+              </button>
+            </div>
+
+            <form onSubmit={handleSubmit} className="mt-4 space-y-3">
+              <div>
+                <label className="block text-xs font-medium text-slate-700">
+                  Username atau Email Akun
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={identifier}
+                  onChange={(e) => setIdentifier(e.target.value)}
+                  placeholder="contoh: gudang1 atau gudang@pt.co.id"
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-slate-700">
+                  Alasan (opsional)
+                </label>
+                <input
+                  type="text"
+                  maxLength={300}
+                  value={reason}
+                  onChange={(e) => setReason(e.target.value)}
+                  placeholder="contoh: lupa password setelah ganti HP"
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900"
+                />
+              </div>
+
+              {errorMsg && (
+                <p className="rounded-lg bg-red-50 px-3 py-2 text-xs text-red-700">{errorMsg}</p>
+              )}
+              {feedback && (
+                <p className="rounded-lg bg-emerald-50 px-3 py-2 text-xs text-emerald-800">{feedback}</p>
+              )}
+
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setOpen(false)}
+                  className="rounded-lg border border-slate-300 px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                >
+                  Batal
+                </button>
+                <button
+                  type="submit"
+                  disabled={loading}
+                  className="rounded-lg bg-blue-900 px-4 py-2 text-xs font-medium text-white hover:bg-blue-800 disabled:opacity-60"
+                >
+                  {loading ? "Mengirim..." : "Kirim ke Email BOSS"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}

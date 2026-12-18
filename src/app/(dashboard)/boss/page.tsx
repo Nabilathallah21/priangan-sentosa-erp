@@ -23,8 +23,8 @@ export default async function BossDashboardPage() {
         <StatCard title="Peringatan Stok Minimum" value={`${summary.lowStockCount} Item`} subtitle="Perlu pengadaan / produksi ulang" icon={AlertTriangle} tone="rose" />
       </div>
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <SimpleBarChart title="Tren Omzet Penjualan Mingguan (Rp)" data={summary.chartSeries} xKey="label" yKey="penjualan" barColor="#526D9B" />
-        <SimpleBarChart title="Pergerakan Barang Masuk Gudang" data={summary.chartSeries} xKey="label" yKey="masuk" barColor="#638773" />
+        <SimpleBarChart title="Tren Omzet Penjualan Mingguan (Rp)" data={summary.chartSeries} xKey="label" yKey="penjualan" barColor="#526D9B" valueType="currency" valueLabel="Penjualan" />
+        <SimpleBarChart title="Pergerakan Barang Masuk Gudang" data={summary.chartSeries} xKey="label" yKey="masuk" barColor="#638773" valueLabel="Barang Masuk" unit="Unit" />
       </div>
     </div>
   );

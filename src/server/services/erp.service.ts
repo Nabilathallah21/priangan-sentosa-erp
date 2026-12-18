@@ -326,20 +326,38 @@ export class ErpService {
       const prod = await this.opsRepo.getProductionById(input.productionId);
       if (!prod) throw new AppError("NOT_FOUND", "Dokumen produksi tidak ditemukan.");
       if (prod.qcCompleted) throw new AppError("INVALID_STATE", "Batch produksi ini sudah disahkan QC.");
+      if (input.inspectedQty !== prod.actualQty) {
+        throw new AppError(
+          "VALIDATION_ERROR",
+          `Jumlah diperiksa (${input.inspectedQty}) harus sama dengan hasil produksi batch (${prod.actualQty}).`
+        );
+      }
 
       const product = await this.masterRepo.getProductById(prod.productId);
       if (!product) throw new AppError("NOT_FOUND", "Produk tidak ditemukan.");
 
+      const inspectionIso = new Date(input.inspectionDate);
+      if (Number.isNaN(inspectionIso.getTime())) {
+        throw new AppError("VALIDATION_ERROR", "Tanggal inspeksi QC tidak valid.");
+      }
+
       let defectCategoryName: string | undefined;
-      if (input.ngQty > 0 && input.defectCategoryId) {
+      if (input.ngQty > 0) {
+        if (!input.defectCategoryId) {
+          throw new AppError("VALIDATION_ERROR", "Kategori cacat wajib dipilih jika terdapat barang NG.");
+        }
         const cats = await this.masterRepo.listQcDefectCategories();
-        defectCategoryName = cats.find((c) => c.id === input.defectCategoryId)?.name;
+        const matched = cats.find((c) => c.id === input.defectCategoryId);
+        if (!matched) {
+          throw new AppError("VALIDATION_ERROR", "Kategori cacat QC tidak ditemukan.");
+        }
+        defectCategoryName = matched.name;
       }
 
       const qcNumber = this.docNo("QC");
       const qcDoc = await this.opsRepo.createQcInspection({
         qcNumber,
-        inspectionDate: new Date(input.inspectionDate).toISOString(),
+        inspectionDate: inspectionIso.toISOString(),
         productionId: prod.id,
         productionNumber: prod.productionNumber,
         batchCode: prod.batchCode,
@@ -474,6 +492,12 @@ export class ErpService {
     if (actor.role === "ADMIN_ONLINE_B" && input.channel !== "ONLINE_B") {
       throw new AppError("FORBIDDEN", "Admin Online B hanya dapat mencatat transaksi kanal ONLINE_B.");
     }
+    if (actor.role === "ADMIN_GUDANG" && input.channel !== "OFFLINE") {
+      throw new AppError("FORBIDDEN", "Admin Gudang hanya dapat mencatat transaksi kanal OFFLINE.");
+    }
+    if (!Number.isInteger(input.qty) || input.qty <= 0) {
+      throw new AppError("VALIDATION_ERROR", "Kuantitas penjualan harus bilangan bulat lebih dari 0.");
+    }
 
     return this.uow.runInTransaction(async (tx) => {
       const product = await this.masterRepo.getProductById(input.productId);
@@ -492,6 +516,9 @@ export class ErpService {
           ? product.defaultPrice
           : input.unitPrice;
 
+      if (!Number.isFinite(effectivePrice) || effectivePrice < 0) {
+        throw new AppError("VALIDATION_ERROR", "Harga satuan tidak valid.");
+      }
       if (effectivePrice !== product.defaultPrice) {
         await this.auditRepo.appendLog({
           actorId: actor.userId, actorName: actor.userName, actorRole: actor.role,
@@ -518,7 +545,13 @@ export class ErpService {
       }
 
       const totalAmount = input.qty * effectivePrice;
-      const paidAmount = Math.min(totalAmount, Math.max(0, input.initialPayment));
+      if (!Number.isFinite(input.initialPayment) || input.initialPayment < 0) {
+        throw new AppError("VALIDATION_ERROR", "Nominal pembayaran awal tidak boleh negatif.");
+      }
+      if (input.initialPayment > totalAmount) {
+        throw new AppError("VALIDATION_ERROR", `Pembayaran awal melebihi total faktur (Rp ${totalAmount.toLocaleString("id-ID")}).`);
+      }
+      const paidAmount = input.initialPayment;
       const remainingAmount = totalAmount - paidAmount;
       const paymentStatus = remainingAmount === 0 ? "PAID" : paidAmount > 0 ? "PARTIAL" : "UNPAID";
 
@@ -592,6 +625,21 @@ export class ErpService {
     return this.uow.runInTransaction(async (tx) => {
       const sale = await this.salesRepo.getSaleById(input.saleId);
       if (!sale) throw new AppError("NOT_FOUND", "Faktur penjualan tidak ditemukan.");
+      if (actor.role === "ADMIN_ONLINE_A" && sale.channel !== "ONLINE_A") {
+        throw new AppError("FORBIDDEN", "Admin Online A hanya dapat mencatat pembayaran kanal ONLINE_A.");
+      }
+      if (actor.role === "ADMIN_ONLINE_B" && sale.channel !== "ONLINE_B") {
+        throw new AppError("FORBIDDEN", "Admin Online B hanya dapat mencatat pembayaran kanal ONLINE_B.");
+      }
+      if (actor.role === "ADMIN_GUDANG" && sale.channel !== "OFFLINE") {
+        throw new AppError("FORBIDDEN", "Admin Gudang hanya dapat mencatat pembayaran kanal OFFLINE.");
+      }
+      if (sale.orderStatus === "CANCELLED") {
+        throw new AppError("INVALID_STATE", "Tidak dapat mencatat pembayaran untuk faktur yang sudah dibatalkan.");
+      }
+      if (!Number.isFinite(input.amount) || input.amount <= 0) {
+        throw new AppError("VALIDATION_ERROR", "Nominal pembayaran harus lebih dari 0.");
+      }
       if (sale.remainingAmount <= 0) throw new AppError("INVALID_STATE", "Faktur ini sudah lunas.");
       if (input.amount > sale.remainingAmount) {
         throw new AppError("VALIDATION_ERROR", `Nominal pembayaran melebihi sisa piutang (Rp ${sale.remainingAmount}).`);
@@ -622,6 +670,18 @@ export class ErpService {
     return this.uow.runInTransaction(async (tx) => {
       const sale = await this.salesRepo.getSaleById(saleId);
       if (!sale) throw new AppError("NOT_FOUND", "Pesanan tidak ditemukan.");
+      if (sale.channel === "OFFLINE") {
+        throw new AppError("INVALID_STATE", "Perubahan status ini hanya berlaku untuk pesanan online.");
+      }
+      if (orderStatus === "CANCELLED" && actor.role !== "BOSS") {
+        throw new AppError("FORBIDDEN", "Hanya Boss yang dapat membatalkan pesanan.");
+      }
+      if (sale.orderStatus === "CANCELLED" && orderStatus !== "CANCELLED") {
+        throw new AppError("INVALID_STATE", "Pesanan yang sudah dibatalkan tidak dapat diaktifkan kembali.");
+      }
+      if (sale.orderStatus === "COMPLETED" && orderStatus !== "COMPLETED" && actor.role !== "BOSS") {
+        throw new AppError("INVALID_STATE", "Pesanan yang sudah selesai hanya dapat diubah oleh Boss.");
+      }
       if (actor.role === "ADMIN_ONLINE_A" && sale.channel !== "ONLINE_A") {
         throw new AppError("FORBIDDEN", "Akses ditolak untuk pesanan kanal lain.");
       }
@@ -633,10 +693,11 @@ export class ErpService {
   }
 
   // --- PENGELUARAN GAJI BULANAN (NON-HPP) ---
-  async saveMonthlySalary(actor: ActorContext, input: { monthKey: string; totalAmount: number; notes?: string }) {
+  async saveMonthlySalary(actor: ActorContext, input: { monthKey: string; paymentDate: string; totalAmount: number; notes?: string }) {
     return this.uow.runInTransaction(async (tx) => {
       const saved = await this.salesRepo.upsertMonthlySalary({
         monthKey: input.monthKey,
+        paymentDate: input.paymentDate,
         totalAmount: input.totalAmount,
         notes: input.notes,
         updatedAt: new Date().toISOString(),
@@ -645,7 +706,7 @@ export class ErpService {
       await this.auditRepo.appendLog({
         actorId: actor.userId, actorName: actor.userName, actorRole: actor.role,
         module: "expenses", action: "UPSERT_SALARY", entityId: saved.id,
-        newValue: `Bulan ${input.monthKey}: Rp ${input.totalAmount}`,
+        newValue: `Bulan ${input.monthKey} (${input.paymentDate}): Rp ${input.totalAmount.toLocaleString("id-ID")}`,
         createdAt: new Date().toISOString(),
       }, tx);
       return saved;
@@ -654,22 +715,94 @@ export class ErpService {
 
   // --- DASHBOARD & LAPORAN PROFIT (NON-HPP: Penjualan - Bahan Mentah - Gaji Bulanan) ---
   async getDashboardSummary(): Promise<DashboardSummaryDTO> {
-    const [balances, salesRes] = await Promise.all([
+    const [balances, salesRes, movementsRes] = await Promise.all([
       this.invRepo.listBalances({ page: 1, pageSize: 500 }),
-      this.salesRepo.listSales({ page: 1, pageSize: 500 }),
+      this.salesRepo.listSales({ page: 1, pageSize: 1000 }),
+      this.invRepo.listMovements({ page: 1, pageSize: 1000 }),
     ]);
 
     const sumLoc = (loc: StockLocationCode) =>
-      balances.items.filter((b) => b.locationCode === loc).reduce((acc, b) => acc + b.physicalQty, 0);
+      balances.items
+        .filter((b) => b.locationCode === loc)
+        .reduce((acc, b) => acc + b.physicalQty, 0);
 
     const lowStockCount = balances.items.filter(
       (b) => b.locationCode !== "GUDANG_BARANG_NG" && b.availableQty <= b.minStock
     ).length;
 
-    const offlineSalesTotal = salesRes.items.filter((s) => s.channel === "OFFLINE").reduce((a, s) => a + s.totalAmount, 0);
-    const onlineASalesTotal = salesRes.items.filter((s) => s.channel === "ONLINE_A").reduce((a, s) => a + s.totalAmount, 0);
-    const onlineBSalesTotal = salesRes.items.filter((s) => s.channel === "ONLINE_B").reduce((a, s) => a + s.totalAmount, 0);
-    const totalReceivables = salesRes.items.reduce((a, s) => a + s.remainingAmount, 0);
+    const activeSales = salesRes.items.filter((s) => s.orderStatus !== "CANCELLED");
+
+    const offlineSalesTotal = activeSales
+      .filter((s) => s.channel === "OFFLINE")
+      .reduce((a, s) => a + s.totalAmount, 0);
+    const onlineASalesTotal = activeSales
+      .filter((s) => s.channel === "ONLINE_A")
+      .reduce((a, s) => a + s.totalAmount, 0);
+    const onlineBSalesTotal = activeSales
+      .filter((s) => s.channel === "ONLINE_B")
+      .reduce((a, s) => a + s.totalAmount, 0);
+    const totalReceivables = activeSales.reduce((a, s) => a + s.remainingAmount, 0);
+
+    // Agregasi 4 minggu terakhir (zona waktu WIB / Asia/Jakarta)
+    const dayMs = 24 * 60 * 60 * 1000;
+    const monthsId = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
+    const toJakartaDateKey = (value: string): string => {
+      if (!value) return "";
+      if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return value;
+      const parsed = new Date(value);
+      if (Number.isNaN(parsed.getTime())) return value.slice(0, 10);
+      return new Intl.DateTimeFormat("en-CA", {
+        timeZone: "Asia/Jakarta",
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+      }).format(parsed);
+    };
+    const parseKeyUtc = (key: string) => {
+      const [y, m, d] = key.split("-").map(Number);
+      return Date.UTC(y, (m || 1) - 1, d || 1);
+    };
+    const formatKeyUtc = (ms: number) => new Date(ms).toISOString().slice(0, 10);
+    const formatRangeLabel = (startMs: number, endMs: number) => {
+      const s = new Date(startMs);
+      const e = new Date(endMs);
+      const sDay = s.getUTCDate();
+      const eDay = e.getUTCDate();
+      const sMonth = monthsId[s.getUTCMonth()];
+      const eMonth = monthsId[e.getUTCMonth()];
+      return sMonth === eMonth
+        ? `${sDay}-${eDay} ${eMonth}`
+        : `${sDay} ${sMonth}-${eDay} ${eMonth}`;
+    };
+
+    const todayUtc = parseKeyUtc(toJakartaDateKey(new Date().toISOString()));
+    const buckets = [3, 2, 1, 0].map((idx) => {
+      const startMs = todayUtc - (idx * 7 + 6) * dayMs;
+      const endMs = todayUtc - idx * 7 * dayMs;
+      return {
+        start: formatKeyUtc(startMs),
+        end: formatKeyUtc(endMs),
+        label: formatRangeLabel(startMs, endMs),
+        masuk: 0,
+        keluar: 0,
+        penjualan: 0,
+      };
+    });
+
+    for (const m of movementsRes.items) {
+      const dk = toJakartaDateKey(m.movementDate);
+      const bucket = buckets.find((b) => dk >= b.start && dk <= b.end);
+      if (!bucket) continue;
+      if (m.direction === "IN") bucket.masuk += m.qty;
+      else bucket.keluar += m.qty;
+    }
+
+    for (const s of activeSales) {
+      const dk = toJakartaDateKey(s.saleDate);
+      const bucket = buckets.find((b) => dk >= b.start && dk <= b.end);
+      if (!bucket) continue;
+      bucket.penjualan += s.totalAmount;
+    }
 
     return {
       totalRawMaterialStock: sumLoc("GUDANG_BAHAN_BAKU"),
@@ -683,12 +816,12 @@ export class ErpService {
       onlineASalesTotal,
       onlineBSalesTotal,
       totalReceivables,
-      chartSeries: [
-        { label: "Minggu 1", masuk: 420, keluar: 280, penjualan: 3200000 },
-        { label: "Minggu 2", masuk: 510, keluar: 340, penjualan: 4150000 },
-        { label: "Minggu 3", masuk: 650, keluar: 410, penjualan: 5400000 },
-        { label: "Minggu 4", masuk: 480, keluar: 310, penjualan: offlineSalesTotal + onlineASalesTotal + onlineBSalesTotal },
-      ],
+      chartSeries: buckets.map(({ label, masuk, keluar, penjualan }) => ({
+        label,
+        masuk,
+        keluar,
+        penjualan,
+      })),
     };
   }
 
@@ -701,15 +834,29 @@ export class ErpService {
 
     const grouped = new Map<string, ProfitReportRowDTO>();
 
-    const getKey = (isoDate: string) => {
-      if (period === "DAILY") return isoDate.slice(0, 10);
-      if (period === "MONTHLY") return isoDate.slice(0, 7);
-      const d = new Date(isoDate);
-      const week = Math.ceil(d.getUTCDate() / 7);
-      return `${isoDate.slice(0, 7)} (Minggu ${week})`;
+    const toJakartaDateKey = (value: string): string => {
+      if (!value) return "";
+      if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return value;
+      const parsed = new Date(value);
+      if (Number.isNaN(parsed.getTime())) return "";
+      return new Intl.DateTimeFormat("en-CA", {
+        timeZone: "Asia/Jakarta",
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+      }).format(parsed);
     };
 
-    for (const s of salesRes.items) {
+    const getKey = (isoDate: string) => {
+      const dk = toJakartaDateKey(isoDate);
+      if (!dk) return "Tanggal Tidak Valid";
+      if (period === "DAILY") return dk;
+      if (period === "MONTHLY") return dk.slice(0, 7);
+      const week = Math.ceil(Number(dk.slice(8, 10)) / 7);
+      return `${dk.slice(0, 7)} (Minggu ${week})`;
+    };
+
+    for (const s of salesRes.items.filter((x) => x.orderStatus !== "CANCELLED")) {
       const k = getKey(s.saleDate);
       const row = grouped.get(k) ?? { periodLabel: k, totalSales: 0, rawMaterialPayments: 0, salaryExpense: 0, netProfit: 0 };
       row.totalSales += s.totalAmount;
@@ -724,7 +871,7 @@ export class ErpService {
     }
 
     for (const sal of salaries) {
-      const k = period === "MONTHLY" ? sal.monthKey : `${sal.monthKey}-01`;
+      const k = period === "MONTHLY" ? sal.monthKey : getKey(sal.paymentDate || `${sal.monthKey}-01`);
       const row = grouped.get(k) ?? { periodLabel: k, totalSales: 0, rawMaterialPayments: 0, salaryExpense: 0, netProfit: 0 };
       row.salaryExpense += sal.totalAmount;
       grouped.set(k, row);

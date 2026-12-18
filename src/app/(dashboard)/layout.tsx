@@ -17,7 +17,7 @@ export default async function DashboardLayout({
     <div className="min-h-screen bg-[#F7F8FA]">
       <AppSidebar role={session.user.role} userName={session.user.name ?? session.user.username} />
       <div className="lg:pl-64 flex flex-col min-h-screen">
-        <AppHeader role={session.user.role} userName={session.user.name ?? session.user.username} />
+        <AppHeader role={session.user.role} userName={session.user.name ?? session.user.username} dataSource={process.env.DATA_SOURCE === "supabase" ? "supabase" : "mock"} />
         <main className="flex-1 p-6">{children}</main>
       </div>
     </div>

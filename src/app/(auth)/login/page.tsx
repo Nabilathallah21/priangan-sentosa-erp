@@ -1,3 +1,4 @@
+import { BossResetRequestModal } from "@/components/auth/BossResetRequestModal";
 "use client";
 
 import { useState } from "react";
@@ -8,13 +9,6 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-
-const DEMO_ACCOUNTS = [
-  { role: "Boss (Manajemen)", user: "boss" },
-  { role: "Admin Gudang & Pabrik", user: "gudang" },
-  { role: "Admin Online A (Produk 1–2)", user: "onlinea" },
-  { role: "Admin Online B (Produk 3–4)", user: "onlineb" },
-];
 
 export default function LoginPage() {
   const router = useRouter();
@@ -57,7 +51,7 @@ export default function LoginPage() {
               Priangan Sentosa ERP
             </CardTitle>
             <CardDescription className="text-[#6B7280]">
-              PT Priangan Sentosa — Sistem Manufaktur, Gudang & Distribusi
+              PT Priangan Sentosa — Sistem Manufaktur, Gudang &amp; Distribusi
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -73,7 +67,7 @@ export default function LoginPage() {
                   <User className="absolute left-3 top-2.5 h-4 w-4 text-[#6B7280]" />
                   <Input
                     id="identifier"
-                    placeholder="Contoh: boss atau gudang"
+                    placeholder="Masukkan username atau email"
                     value={identifier}
                     onChange={(e) => setIdentifier(e.target.value)}
                     className="pl-9"
@@ -104,10 +98,9 @@ export default function LoginPage() {
                 {loading ? "Memverifikasi..." : "Masuk ke Sistem"}
               </Button>
             </form>
+      <div className="mt-3 text-center"><BossResetRequestModal /></div>
           </CardContent>
         </Card>
-
-        
       </div>
     </div>
   );

@@ -26,6 +26,7 @@ import {
   recordPaymentAction, updateOnlineOrderStatusAction, saveMonthlySalaryAction, createUserAction, toggleUserStatusAction
 } from "@/server/actions/erp.actions";
 import { formatRupiah, formatTanggal, formatTanggalWaktu } from "@/lib/utils";
+import { CurrencyInput } from "@/components/ui/currency-input";
 
 // --- 1. DATA PRODUK ---
 export function ProductMasterView({ initialItems, total, canEdit }: { initialItems: ProductMasterDTO[]; total: number; canEdit: boolean }) {
@@ -119,7 +120,7 @@ export function ProductMasterView({ initialItems, total, canEdit }: { initialIte
                   <option value="Pcs">Pcs</option><option value="Box">Box</option><option value="Bal">Bal</option>
                 </select>
               </div>
-              <div><Label>Harga Default (Rp)</Label><Input type="number" value={defaultPrice} onChange={(e) => setDefaultPrice(e.target.value)} required /></div>
+              <div><Label>Harga Default (Rp)</Label><CurrencyInput value={defaultPrice} onValueChange={(v) => setDefaultPrice(String(v))} required /></div>
               <div><Label>Stok Minimum</Label><Input type="number" value={minStock} onChange={(e) => setMinStock(e.target.value)} required /></div>
               <div>
                 <Label>Kanal Online</Label>
@@ -272,7 +273,7 @@ export function CustomerView({ initialItems, total }: { initialItems: CustomerDT
             <div><Label>Nama Pelanggan</Label><Input value={name} onChange={(e) => setName(e.target.value)} required /></div>
             <div><Label>Kontak</Label><Input value={contact} onChange={(e) => setContact(e.target.value)} required /></div>
             <div><Label>Alamat</Label><Input value={address} onChange={(e) => setAddress(e.target.value)} required /></div>
-            <div><Label>Batas Piutang (Rp)</Label><Input type="number" value={creditLimit} onChange={(e) => setCreditLimit(e.target.value)} /></div>
+            <div><Label>Batas Piutang (Rp)</Label><CurrencyInput value={creditLimit} onValueChange={(v) => setCreditLimit(String(v))} /></div>
             <div className="md:col-span-4 flex justify-end"><Button type="submit" className="bg-[#526D9B]">Simpan Pelanggan</Button></div>
           </form>
         </CardContent>
@@ -434,7 +435,7 @@ export function MaterialReceiptView({ receipts, suppliers, materials, canPost }:
                 </select>
               </div>
               <div><Label>Kuantitas Masuk</Label><Input type="number" value={qty} onChange={(e) => setQty(e.target.value)} min={1} required /></div>
-              <div><Label>Harga Beli Satuan (Rp)</Label><Input type="number" value={unitPrice} onChange={(e) => setUnitPrice(e.target.value)} min={0} required /></div>
+              <div><Label>Harga Beli Satuan (Rp)</Label><CurrencyInput value={unitPrice} onValueChange={(v) => setUnitPrice(String(v))} required /></div>
               <div><Label>No. Surat Jalan / Nota</Label><Input value={externalDocNumber} onChange={(e) => setExternalDocNumber(e.target.value)} placeholder="SJ-2026-..." required /></div>
               <div className="md:col-span-3 flex justify-end"><Button type="submit" className="bg-[#526D9B]">Posting Penerimaan Bahan</Button></div>
             </form>
@@ -802,10 +803,10 @@ export function SalesEntryAndListView({ channel, sales, products, customers, all
               <div><Label>Kuantitas</Label><Input type="number" value={qty} onChange={(e) => setQty(e.target.value)} min={1} required /></div>
               <div>
                 <Label>Harga Satuan (Rp)</Label>
-                <Input type="number" value={unitPrice} onChange={(e) => setUnitPrice(e.target.value)} disabled={!allowPriceOverride} required />
+                <CurrencyInput value={unitPrice} onValueChange={(v) => setUnitPrice(String(v))} disabled={!allowPriceOverride} required />
               </div>
               {channel === "OFFLINE" && (
-                <div><Label>Pembayaran Awal / DP (Rp)</Label><Input type="number" value={initialPayment} onChange={(e) => setInitialPayment(e.target.value)} min={0} /></div>
+                <div><Label>Pembayaran Awal / DP (Rp)</Label><CurrencyInput value={initialPayment} onValueChange={(v) => setInitialPayment(String(v))} /></div>
               )}
               <div className="md:col-span-3 flex justify-end"><Button type="submit" className="bg-[#526D9B]">Posting Penjualan</Button></div>
             </form>
@@ -864,7 +865,7 @@ export function ReceivablesAndPaymentView({ receivables, payments }: { receivabl
                 </select>
               </div>
               <div><Label>Tanggal Bayar</Label><Input type="date" value={paymentDate} onChange={(e) => setPaymentDate(e.target.value)} required /></div>
-              <div><Label>Nominal Bayar (Rp)</Label><Input type="number" value={amount} onChange={(e) => setAmount(e.target.value)} min={1} required /></div>
+              <div><Label>Nominal Bayar (Rp)</Label><CurrencyInput value={amount} onValueChange={(v) => setAmount(String(v))} required /></div>
               <div>
                 <Label>Metode</Label>
                 <select value={method} onChange={(e) => setMethod(e.target.value as "TUNAI" | "TRANSFER_BANK" | "QRIS")} className="w-full h-9 rounded-md border border-[#E5E7EB] bg-white px-3 text-sm">
@@ -886,34 +887,104 @@ export function ReceivablesAndPaymentView({ receivables, payments }: { receivabl
 
 // --- 11. GAJI BULANAN (NON-HPP) & LAPORAN PROFIT ---
 export function SalaryExpenseView({ salaries }: { salaries: MonthlySalaryDTO[] }) {
-  const [monthKey, setMonthKey] = useState("2026-11");
-  const [totalAmount, setTotalAmount] = useState("18500000");
+  const today = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Jakarta",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date());
+  const [monthKey, setMonthKey] = useState(today.slice(0, 7));
+  const [paymentDate, setPaymentDate] = useState(today);
+  const [totalAmount, setTotalAmount] = useState("");
   const [notes, setNotes] = useState("");
 
   async function handleSave(e: React.FormEvent) {
     e.preventDefault();
-    const res = await saveMonthlySalaryAction({ monthKey, totalAmount: Number(totalAmount), notes });
+    const res = await saveMonthlySalaryAction({
+      monthKey,
+      paymentDate,
+      totalAmount: Number(totalAmount || 0),
+      notes,
+    });
     if (!res.ok) return toast.error(res.error.message);
     toast.success("Total gaji bulanan berhasil disimpan.");
   }
 
   const cols: ColumnDef<MonthlySalaryDTO>[] = [
-    { accessorKey: "monthKey", header: "Bulan (YYYY-MM)" },
-    { accessorKey: "totalAmount", header: "Total Gaji Karyawan", cell: ({ row }) => formatRupiah(row.original.totalAmount) },
-    { accessorKey: "notes", header: "Catatan" },
+    { accessorKey: "monthKey", header: "Bulan Gaji" },
+    {
+      accessorKey: "paymentDate",
+      header: "Tanggal Bayar",
+      cell: ({ row }) =>
+        row.original.paymentDate ? formatTanggal(row.original.paymentDate) : "-",
+    },
+    {
+      accessorKey: "totalAmount",
+      header: "Total Gaji Karyawan",
+      cell: ({ row }) => formatRupiah(row.original.totalAmount),
+    },
+    {
+      accessorKey: "notes",
+      header: "Catatan",
+      cell: ({ row }) => row.original.notes || "-",
+    },
     { accessorKey: "recordedByName", header: "Dicatat Oleh" },
+    {
+      accessorKey: "updatedAt",
+      header: "Diperbarui",
+      cell: ({ row }) =>
+        row.original.updatedAt ? formatTanggalWaktu(row.original.updatedAt) : "-",
+    },
   ];
 
   return (
     <div className="space-y-6">
       <Card className="border-[#E5E7EB] shadow-none">
-        <CardHeader><CardTitle className="text-base">Input Total Gaji Karyawan Per Bulan (Non-HPP)</CardTitle></CardHeader>
+        <CardHeader>
+          <CardTitle className="text-base">Input Total Gaji Karyawan Per Bulan (Non-HPP)</CardTitle>
+        </CardHeader>
         <CardContent>
-          <form onSubmit={handleSave} className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <div><Label>Bulan (YYYY-MM)</Label><Input value={monthKey} onChange={(e) => setMonthKey(e.target.value)} placeholder="2026-11" required /></div>
-            <div><Label>Total Gaji Bulanan (Rp)</Label><Input type="number" value={totalAmount} onChange={(e) => setTotalAmount(e.target.value)} min={0} required /></div>
-            <div><Label>Catatan</Label><Input value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Gaji seluruh tim" /></div>
-            <div className="md:col-span-3 flex justify-end"><Button type="submit" className="bg-[#526D9B]">Simpan Gaji Bulanan</Button></div>
+          <form onSubmit={handleSave} className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div>
+              <Label>Bulan Gaji</Label>
+              <Input
+                type="month"
+                value={monthKey}
+                onChange={(e) => setMonthKey(e.target.value)}
+                required
+              />
+            </div>
+            <div>
+              <Label>Tanggal Bayar</Label>
+              <Input
+                type="date"
+                value={paymentDate}
+                onChange={(e) => setPaymentDate(e.target.value)}
+                required
+              />
+            </div>
+            <div>
+              <Label>Total Gaji Bulanan (Rp)</Label>
+              <CurrencyInput
+                value={totalAmount}
+                onValueChange={(v) => setTotalAmount(String(v))}
+                placeholder="0"
+                required
+              />
+            </div>
+            <div>
+              <Label>Catatan</Label>
+              <Input
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+                placeholder="Gaji seluruh tim"
+              />
+            </div>
+            <div className="md:col-span-2 lg:col-span-4 flex justify-end">
+              <Button type="submit" className="bg-[#526D9B]">
+                Simpan Gaji Bulanan
+              </Button>
+            </div>
           </form>
         </CardContent>
       </Card>

@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { z } from "zod";
 import { auth } from "@/lib/auth";
 import { requirePermission } from "@/lib/permissions";
 import { AppError, toActionError } from "@/lib/errors";
@@ -11,6 +12,40 @@ import {
   openingBalanceSchema, materialReceiptSchema, productionSchema,
   qcSchema, stockTransferSchema, saleSchema, paymentSchema, monthlySalarySchema
 } from "@/lib/validations/erp.schema";
+
+const entityIdSchema = z.string().trim().min(1, "ID tidak valid.").max(100, "ID tidak valid.");
+const booleanSchema = z.boolean();
+const qcDefectNameSchema = z
+  .string()
+  .trim()
+  .min(3, "Nama kategori cacat minimal 3 karakter.")
+  .max(100, "Nama kategori cacat maksimal 100 karakter.");
+const onlineOrderStatusSchema = z.enum(["PENDING", "PACKED", "SHIPPED", "COMPLETED", "CANCELLED"]);
+const createUserActionSchema = z.object({
+  name: z
+    .string()
+    .trim()
+    .min(3, "Nama lengkap minimal 3 karakter.")
+    .max(120, "Nama lengkap maksimal 120 karakter."),
+  username: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .min(3, "Username minimal 3 karakter.")
+    .max(50, "Username maksimal 50 karakter.")
+    .regex(/^[a-z0-9._-]+$/, "Username hanya boleh huruf kecil, angka, titik, garis bawah, atau strip."),
+  email: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .email("Format email tidak valid.")
+    .max(254, "Email terlalu panjang."),
+  password: z
+    .string()
+    .min(8, "Password minimal 8 karakter.")
+    .max(200, "Password maksimal 200 karakter."),
+  role: z.enum(["BOSS", "ADMIN_GUDANG", "ADMIN_ONLINE_A", "ADMIN_ONLINE_B"]),
+});
 
 async function requireActor() {
   const session = await auth();
@@ -42,7 +77,12 @@ export async function toggleProductAction(id: string, isActive: boolean): Promis
   try {
     const actor = await requireActor();
     requirePermission(actor.role, "master_products", "update");
-    const data = await getContainer().erpService.toggleProductStatus(actor, id, isActive);
+    const parsedId = entityIdSchema.safeParse(id);
+    const parsedActive = booleanSchema.safeParse(isActive);
+    if (!parsedId.success || !parsedActive.success) {
+      throw new AppError("VALIDATION_ERROR", "Parameter produk tidak valid.");
+    }
+    const data = await getContainer().erpService.toggleProductStatus(actor, parsedId.data, parsedActive.data);
     revalidatePath("/boss/master/produk");
     return { ok: true, data };
   } catch (err) {
@@ -103,10 +143,11 @@ export async function createQcDefectAction(name: string): Promise<ActionResult<u
   try {
     const actor = await requireActor();
     requirePermission(actor.role, "master_qc_defects", "create");
-    if (!name || name.trim().length < 3) {
-      throw new AppError("VALIDATION_ERROR", "Nama kategori cacat minimal 3 karakter.");
+    const parsed = qcDefectNameSchema.safeParse(name);
+    if (!parsed.success) {
+      throw new AppError("VALIDATION_ERROR", parsed.error.issues[0]?.message ?? "Nama kategori cacat tidak valid.");
     }
-    const data = await getContainer().erpService.createQcDefectCategory(actor, name.trim());
+    const data = await getContainer().erpService.createQcDefectCategory(actor, parsed.data);
     revalidatePath("/boss/master/kategori-qc");
     return { ok: true, data };
   } catch (err) {
@@ -217,6 +258,10 @@ export async function postSaleAction(raw: unknown): Promise<ActionResult<unknown
       requirePermission(actor.role, "online_sales", "post");
     }
     const data = await getContainer().erpService.postSale(actor, parsed.data);
+    revalidatePath("/boss");
+    revalidatePath("/gudang");
+    revalidatePath("/online-a");
+    revalidatePath("/online-b");
     revalidatePath("/gudang/penjualan-offline");
     revalidatePath("/gudang/riwayat-offline");
     revalidatePath("/gudang/piutang");
@@ -240,6 +285,8 @@ export async function recordPaymentAction(raw: unknown): Promise<ActionResult<un
       throw new AppError("VALIDATION_ERROR", "Data pembayaran tidak valid.", parsed.error.flatten().fieldErrors);
     }
     const data = await getContainer().erpService.recordPayment(actor, parsed.data);
+    revalidatePath("/boss");
+    revalidatePath("/gudang");
     revalidatePath("/gudang/piutang");
     revalidatePath("/boss/piutang");
     return { ok: true, data };
@@ -254,8 +301,20 @@ export async function updateOnlineOrderStatusAction(
 ): Promise<ActionResult<unknown>> {
   try {
     const actor = await requireActor();
-    requirePermission(actor.role, "online_sales", "post");
-    const data = await getContainer().erpService.updateOnlineOrderStatus(actor, saleId, orderStatus);
+    const parsedId = entityIdSchema.safeParse(saleId);
+    const parsedStatus = onlineOrderStatusSchema.safeParse(orderStatus);
+    if (!parsedId.success || !parsedStatus.success) {
+      throw new AppError("VALIDATION_ERROR", "Parameter status pesanan tidak valid.");
+    }
+    if (parsedStatus.data === "CANCELLED") {
+      requirePermission(actor.role, "online_sales", "cancel");
+    } else {
+      requirePermission(actor.role, "online_sales", "post");
+    }
+    const data = await getContainer().erpService.updateOnlineOrderStatus(actor, parsedId.data, parsedStatus.data);
+    revalidatePath("/boss");
+    revalidatePath("/online-a");
+    revalidatePath("/online-b");
     revalidatePath("/online-a/riwayat");
     revalidatePath("/online-b/riwayat");
     revalidatePath("/boss/transaksi");
@@ -276,6 +335,7 @@ export async function saveMonthlySalaryAction(raw: unknown): Promise<ActionResul
     const data = await getContainer().erpService.saveMonthlySalary(actor, parsed.data);
     revalidatePath("/boss/pengeluaran");
     revalidatePath("/boss/laporan");
+    revalidatePath("/gudang/laporan");
     return { ok: true, data };
   } catch (err) {
     return toActionError(err);
@@ -289,11 +349,15 @@ export async function createUserAction(raw: {
   try {
     const actor = await requireActor();
     requirePermission(actor.role, "master_users", "create");
-    if (!raw.name || raw.name.trim().length < 3) throw new AppError("VALIDATION_ERROR", "Nama lengkap minimal 3 karakter.");
-    if (!raw.username || raw.username.trim().length < 3) throw new AppError("VALIDATION_ERROR", "Username minimal 3 karakter.");
-    if (!raw.email || !raw.email.includes("@")) throw new AppError("VALIDATION_ERROR", "Format email tidak valid.");
-    if (!raw.password || raw.password.length < 6) throw new AppError("VALIDATION_ERROR", "Password minimal 6 karakter.");
-    const data = await getContainer().erpService.createUser(actor, raw);
+    const parsed = createUserActionSchema.safeParse(raw);
+    if (!parsed.success) {
+      throw new AppError(
+        "VALIDATION_ERROR",
+        parsed.error.issues[0]?.message ?? "Data pengguna tidak valid.",
+        parsed.error.flatten().fieldErrors
+      );
+    }
+    const data = await getContainer().erpService.createUser(actor, parsed.data);
     revalidatePath("/boss/master/pengguna");
     return { ok: true, data };
   } catch (err) {
@@ -305,7 +369,12 @@ export async function toggleUserStatusAction(id: string, isActive: boolean): Pro
   try {
     const actor = await requireActor();
     requirePermission(actor.role, "master_users", "update");
-    const data = await getContainer().erpService.toggleUserStatus(actor, id, isActive);
+    const parsedId = entityIdSchema.safeParse(id);
+    const parsedActive = booleanSchema.safeParse(isActive);
+    if (!parsedId.success || !parsedActive.success) {
+      throw new AppError("VALIDATION_ERROR", "Parameter pengguna tidak valid.");
+    }
+    const data = await getContainer().erpService.toggleUserStatus(actor, parsedId.data, parsedActive.data);
     revalidatePath("/boss/master/pengguna");
     return { ok: true, data };
   } catch (err) {

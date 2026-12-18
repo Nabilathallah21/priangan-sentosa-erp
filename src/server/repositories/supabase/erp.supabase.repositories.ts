@@ -621,7 +621,7 @@ export class SupabaseSalesAndFinanceRepository implements SalesAndFinanceReposit
     const { data, error } = await getSupabaseAdmin().from("monthly_salaries").select("*").order("month_key", { ascending: false });
     if (error) throw new AppError("INTERNAL_ERROR", error.message);
     return (data ?? []).map((r) => ({
-      id: r.id, monthKey: r.month_key, totalAmount: Number(r.total_amount),
+      id: r.id, monthKey: r.month_key, paymentDate: r.payment_date ?? (r.updated_at ? String(r.updated_at).slice(0, 10) : `${r.month_key}-01`), totalAmount: Number(r.total_amount),
       notes: r.notes ?? undefined, updatedAt: r.updated_at, recordedByName: r.recorded_by_name,
     }));
   }
@@ -629,13 +629,14 @@ export class SupabaseSalesAndFinanceRepository implements SalesAndFinanceReposit
   async upsertMonthlySalary(data: Omit<MonthlySalaryDTO, "id">): Promise<MonthlySalaryDTO> {
     const { data: r, error } = await getSupabaseAdmin().from("monthly_salaries").upsert({
       month_key: data.monthKey,
+      payment_date: data.paymentDate,
       total_amount: data.totalAmount,
       notes: data.notes ?? null,
       updated_at: data.updatedAt,
       recorded_by_name: data.recordedByName,
     }, { onConflict: "month_key" }).select("*").single();
     if (error) throw new AppError("INTERNAL_ERROR", error.message);
-    return { id: r.id, monthKey: r.month_key, totalAmount: Number(r.total_amount), notes: r.notes ?? undefined, updatedAt: r.updated_at, recordedByName: r.recorded_by_name };
+    return { id: r.id, monthKey: r.month_key, paymentDate: r.payment_date ?? (r.updated_at ? String(r.updated_at).slice(0, 10) : `${r.month_key}-01`), totalAmount: Number(r.total_amount), notes: r.notes ?? undefined, updatedAt: r.updated_at, recordedByName: r.recorded_by_name };
   }
 }
 

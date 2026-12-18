@@ -229,6 +229,7 @@ export interface PaymentDTO {
 export interface MonthlySalaryDTO {
   id: string;
   monthKey: string; // YYYY-MM
+  paymentDate: string; // YYYY-MM-DD
   totalAmount: number;
   notes?: string;
   updatedAt: string;

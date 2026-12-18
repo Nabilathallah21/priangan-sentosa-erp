@@ -18,7 +18,7 @@ export default async function GudangDashboardPage() {
         <StatCard title="Penjualan Offline" value={formatRupiah(s.offlineSalesTotal)} subtitle={`Piutang: ${formatRupiah(s.totalReceivables)}`} icon={Wallet} tone="amber" />
         <StatCard title="Alert Stok Minimum" value={`${s.lowStockCount} Item`} icon={AlertTriangle} tone="rose" />
       </div>
-      <SimpleBarChart title="Grafik Barang Masuk vs Barang Keluar" data={s.chartSeries} xKey="label" yKey="keluar" barColor="#638773" />
+      <SimpleBarChart title="Grafik Barang Masuk vs Barang Keluar" data={s.chartSeries} xKey="label" yKey="keluar" barColor="#638773" valueLabel="Barang Keluar" unit="Unit" />
     </div>
   );
 }

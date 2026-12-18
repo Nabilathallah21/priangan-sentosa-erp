@@ -104,7 +104,7 @@ export function createInitialSeedData() {
   ];
 
   const monthlySalaries: MonthlySalaryDTO[] = [
-    { id: "sal-mon-01", monthKey: "2026-11", totalAmount: 18500000, notes: "Gaji total seluruh karyawan produksi & admin November 2026", updatedAt: d1, recordedByName: "Hendra Wijaya (Boss)" },
+    { id: "sal-mon-01", monthKey: "2026-11", paymentDate: "2026-11-23", totalAmount: 18500000, notes: "Gaji total seluruh karyawan produksi & admin November 2026", updatedAt: d1, recordedByName: "Hendra Wijaya (Boss)" },
   ];
 
   const auditLogs: AuditLogDTO[] = [
