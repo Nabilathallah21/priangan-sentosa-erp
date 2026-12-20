@@ -30,13 +30,15 @@ export const ROLE_NAVIGATION: Record<UserRole, NavItem[]> = {
   ADMIN_GUDANG: [
     { section: "Ringkasan", title: "Dashboard Pabrik", href: "/gudang", icon: "LayoutDashboard" },
     { section: "Gudang & Produksi", title: "Stok Gudang", href: "/gudang/stok", icon: "Warehouse" },
-    { section: "Gudang & Produksi", title: "Barang Masuk", href: "/gudang/barang-masuk", icon: "ArrowDownToLine" },
+    { section: "Gudang & Produksi", title: "Input Stok Bahan", href: "/gudang/stok-bahan", icon: "ClipboardCheck" },
+    { section: "Gudang & Produksi", title: "Penerimaan Barang", href: "/gudang/barang-masuk", icon: "ArrowDownToLine" },
     { section: "Gudang & Produksi", title: "Barang Keluar & Produksi", href: "/gudang/produksi", icon: "Factory" },
     { section: "Gudang & Produksi", title: "Transfer Stok Online", href: "/gudang/transfer-online", icon: "ArrowLeftRight" },
     { section: "Penjualan Offline", title: "Transaksi Offline", href: "/gudang/penjualan-offline", icon: "ShoppingBag" },
     { section: "Penjualan Offline", title: "Riwayat Penjualan", href: "/gudang/riwayat-offline", icon: "Receipt" },
     { section: "Penjualan Offline", title: "Data Pelanggan", href: "/gudang/pelanggan", icon: "Users" },
     { section: "Penjualan Offline", title: "Piutang Offline", href: "/gudang/piutang", icon: "Wallet" },
+    { section: "Penjualan Online", title: "Hasil Transaksi Online", href: "/gudang/transaksi-online", icon: "ShoppingCart" },
     { section: "Analitik", title: "Laporan Gudang & Offline", href: "/gudang/laporan", icon: "BarChart3" },
   ],
   ADMIN_ONLINE_A: [

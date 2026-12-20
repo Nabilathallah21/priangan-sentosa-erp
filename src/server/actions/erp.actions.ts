@@ -166,6 +166,9 @@ export async function postOpeningBalanceAction(raw: unknown): Promise<ActionResu
     const data = await getContainer().erpService.postOpeningBalance(actor, parsed.data);
     revalidatePath("/boss/master/saldo-awal");
     revalidatePath("/boss/stok");
+    revalidatePath("/gudang");
+    revalidatePath("/gudang/stok");
+    revalidatePath("/gudang/stok-bahan");
     return { ok: true, data };
   } catch (err) {
     return toActionError(err);
@@ -181,9 +184,12 @@ export async function postMaterialReceiptAction(raw: unknown): Promise<ActionRes
       throw new AppError("VALIDATION_ERROR", "Data penerimaan bahan tidak valid.", parsed.error.flatten().fieldErrors);
     }
     const data = await getContainer().erpService.postMaterialReceipt(actor, parsed.data);
+    revalidatePath("/boss");
     revalidatePath("/boss/penerimaan-bahan");
-    revalidatePath("/gudang/barang-masuk");
     revalidatePath("/boss/stok");
+    revalidatePath("/gudang");
+    revalidatePath("/gudang/barang-masuk");
+    revalidatePath("/gudang/stok");
     return { ok: true, data };
   } catch (err) {
     return toActionError(err);

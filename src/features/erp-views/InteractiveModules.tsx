@@ -312,17 +312,50 @@ export function QcDefectView({ items }: { items: QcDefectCategoryDTO[] }) {
 }
 
 // --- 4. SALDO AWAL STOK ---
-export function OpeningBalanceView({ products, materials, balances }: { products: ProductMasterDTO[]; materials: MaterialMasterDTO[]; balances: StockBalanceDTO[] }) {
+export function OpeningBalanceView({
+  products,
+  materials,
+  balances,
+  materialsOnly = false,
+}: {
+  products: ProductMasterDTO[];
+  materials: MaterialMasterDTO[];
+  balances: StockBalanceDTO[];
+  materialsOnly?: boolean;
+}) {
+  const getMaterialLocation = (mat?: MaterialMasterDTO) =>
+    mat?.materialType === "BAHAN_PELENGKAP"
+      ? "GUDANG_BAHAN_PELENGKAP"
+      : "GUDANG_BAHAN_BAKU";
+
   const [itemType, setItemType] = useState<"MATERIAL" | "PRODUCT">("MATERIAL");
   const [itemId, setItemId] = useState(materials[0]?.id ?? "");
-  const [locationCode, setLocationCode] = useState("GUDANG_BAHAN_BAKU");
+  const [locationCode, setLocationCode] = useState(
+    materialsOnly ? getMaterialLocation(materials[0]) : "GUDANG_BAHAN_BAKU"
+  );
   const [qty, setQty] = useState("100");
+  const [notes, setNotes] = useState("");
+  const [submitting, setSubmitting] = useState(false);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    const res = await postOpeningBalanceAction({ itemType, itemId, locationCode, qty: Number(qty) });
+    if (!itemId) return toast.error("Pilih item master terlebih dahulu.");
+    setSubmitting(true);
+    const res = await postOpeningBalanceAction({
+      itemType: materialsOnly ? "MATERIAL" : itemType,
+      itemId,
+      locationCode,
+      qty: Number(qty),
+      notes: notes.trim() || undefined,
+    });
+    setSubmitting(false);
     if (!res.ok) return toast.error(res.error.message);
-    toast.success("Dokumen Saldo Awal berstatus Posted dan Inventory Movement tercatat.");
+    toast.success(
+      materialsOnly
+        ? "Stok bahan berhasil ditambahkan dan mutasi tercatat."
+        : "Dokumen Saldo Awal berstatus Posted dan Inventory Movement tercatat."
+    );
+    setNotes("");
   }
 
   const cols: ColumnDef<StockBalanceDTO>[] = [
@@ -337,44 +370,85 @@ export function OpeningBalanceView({ products, materials, balances }: { products
   return (
     <div className="space-y-6">
       <Card className="border-[#E5E7EB] shadow-none">
-        <CardHeader><CardTitle className="text-base">Posting Dokumen Saldo Awal Stok</CardTitle></CardHeader>
+        <CardHeader>
+          <CardTitle className="text-base">
+            {materialsOnly ? "Input Tambah Stok Bahan Mentah" : "Posting Dokumen Saldo Awal Stok"}
+          </CardTitle>
+        </CardHeader>
         <CardContent>
           <form onSubmit={handleSubmit} className="grid grid-cols-1 md:grid-cols-4 gap-4">
-            <div>
-              <Label>Jenis Item</Label>
+            {!materialsOnly && (
+              <div>
+                <Label>Jenis Item</Label>
+                <select
+                  value={itemType}
+                  onChange={(e) => {
+                    const t = e.target.value as "MATERIAL" | "PRODUCT";
+                    setItemType(t);
+                    setItemId(t === "MATERIAL" ? (materials[0]?.id ?? "") : (products[0]?.id ?? ""));
+                  }}
+                  className="w-full h-9 rounded-md border border-[#E5E7EB] bg-white px-3 text-sm"
+                >
+                  <option value="MATERIAL">Bahan Baku / Pelengkap</option>
+                  <option value="PRODUCT">Produk Jadi</option>
+                </select>
+              </div>
+            )}
+            <div className={materialsOnly ? "md:col-span-2" : ""}>
+              <Label>{materialsOnly ? "Pilih Bahan (Master)" : "Pilih Item Master"}</Label>
               <select
-                value={itemType}
+                value={itemId}
                 onChange={(e) => {
-                  const t = e.target.value as "MATERIAL" | "PRODUCT";
-                  setItemType(t);
-                  setItemId(t === "MATERIAL" ? (materials[0]?.id ?? "") : (products[0]?.id ?? ""));
+                  const nextId = e.target.value;
+                  setItemId(nextId);
+                  if (materialsOnly) {
+                    const mat = materials.find((m) => m.id === nextId);
+                    setLocationCode(getMaterialLocation(mat));
+                  }
                 }}
                 className="w-full h-9 rounded-md border border-[#E5E7EB] bg-white px-3 text-sm"
               >
-                <option value="MATERIAL">Bahan Baku / Pelengkap</option>
-                <option value="PRODUCT">Produk Jadi</option>
-              </select>
-            </div>
-            <div>
-              <Label>Pilih Item Master</Label>
-              <select value={itemId} onChange={(e) => setItemId(e.target.value)} className="w-full h-9 rounded-md border border-[#E5E7EB] bg-white px-3 text-sm">
-                {(itemType === "MATERIAL" ? materials : products).map((i) => (
-                  <option key={i.id} value={i.id}>{i.code} — {i.name}</option>
+                {(materialsOnly || itemType === "MATERIAL" ? materials : products).map((i) => (
+                  <option key={i.id} value={i.id}>{i.code} {"\u2014"} {i.name}</option>
                 ))}
               </select>
             </div>
             <div>
               <Label>Lokasi Penyimpanan</Label>
-              <select value={locationCode} onChange={(e) => setLocationCode(e.target.value)} className="w-full h-9 rounded-md border border-[#E5E7EB] bg-white px-3 text-sm">
+              <select
+                value={locationCode}
+                onChange={(e) => setLocationCode(e.target.value)}
+                disabled={materialsOnly}
+                className="w-full h-9 rounded-md border border-[#E5E7EB] bg-white px-3 text-sm disabled:opacity-70"
+              >
                 <option value="GUDANG_BAHAN_BAKU">Gudang Bahan Baku</option>
                 <option value="GUDANG_BAHAN_PELENGKAP">Gudang Bahan Pelengkap</option>
-                <option value="GUDANG_BARANG_JADI_OK">Gudang Barang Jadi OK</option>
-                <option value="STOK_ONLINE_A">Stok Online A</option>
-                <option value="STOK_ONLINE_B">Stok Online B</option>
+                {!materialsOnly && (
+                  <>
+                    <option value="GUDANG_BARANG_JADI_OK">Gudang Barang Jadi OK</option>
+                    <option value="STOK_ONLINE_A">Stok Online A</option>
+                    <option value="STOK_ONLINE_B">Stok Online B</option>
+                  </>
+                )}
               </select>
             </div>
-            <div><Label>Kuantitas Awal</Label><Input type="number" value={qty} onChange={(e) => setQty(e.target.value)} min={1} required /></div>
-            <div className="md:col-span-4 flex justify-end"><Button type="submit" className="bg-[#638773] hover:bg-[#527361]">Posting Saldo Awal</Button></div>
+            <div>
+              <Label>{materialsOnly ? "Kuantitas Masuk" : "Kuantitas Awal"}</Label>
+              <Input type="number" value={qty} onChange={(e) => setQty(e.target.value)} min={1} required />
+            </div>
+            <div className="md:col-span-3">
+              <Label>Catatan (Opsional)</Label>
+              <Input
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+                placeholder={materialsOnly ? "Contoh: Stok awal / penyesuaian stok fisik bahan" : "Catatan saldo awal"}
+              />
+            </div>
+            <div className="flex items-end justify-end">
+              <Button type="submit" disabled={submitting} className="bg-[#638773] hover:bg-[#527361]">
+                {submitting ? "Memproses..." : materialsOnly ? "Posting Stok Bahan" : "Posting Saldo Awal"}
+              </Button>
+            </div>
           </form>
         </CardContent>
       </Card>
@@ -387,21 +461,40 @@ export function OpeningBalanceView({ products, materials, balances }: { products
 export function MaterialReceiptView({ receipts, suppliers, materials, canPost }: {
   receipts: MaterialReceiptDTO[]; suppliers: SupplierDTO[]; materials: MaterialMasterDTO[]; canPost: boolean;
 }) {
-  const [receiptDate, setReceiptDate] = useState("2026-11-21");
+  const today = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Jakarta",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date());
+
+  const [receiptDate, setReceiptDate] = useState(today);
   const [supplierId, setSupplierId] = useState(suppliers[0]?.id ?? "");
   const [materialId, setMaterialId] = useState(materials[0]?.id ?? "");
   const [qty, setQty] = useState("100");
   const [unitPrice, setUnitPrice] = useState("13000");
   const [externalDocNumber, setExternalDocNumber] = useState("");
+  const [notes, setNotes] = useState("");
+  const [submitting, setSubmitting] = useState(false);
 
   async function handlePost(e: React.FormEvent) {
     e.preventDefault();
+    if (!supplierId || !materialId) return toast.error("Pilih supplier dan bahan terlebih dahulu.");
+    setSubmitting(true);
     const res = await postMaterialReceiptAction({
-      receiptDate, supplierId, materialId, qty: Number(qty), unitPrice: Number(unitPrice), externalDocNumber,
+      receiptDate,
+      supplierId,
+      materialId,
+      qty: Number(qty),
+      unitPrice: Number(unitPrice),
+      externalDocNumber,
+      notes: notes.trim() || undefined,
     });
+    setSubmitting(false);
     if (!res.ok) return toast.error(res.error.message);
     toast.success("Penerimaan bahan berhasil Posted & stok bertambah.");
     setExternalDocNumber("");
+    setNotes("");
   }
 
   const cols: ColumnDef<MaterialReceiptDTO>[] = [
@@ -431,13 +524,18 @@ export function MaterialReceiptView({ receipts, suppliers, materials, canPost }:
               <div>
                 <Label>Bahan (Master)</Label>
                 <select value={materialId} onChange={(e) => setMaterialId(e.target.value)} className="w-full h-9 rounded-md border border-[#E5E7EB] bg-white px-3 text-sm">
-                  {materials.map((m) => <option key={m.id} value={m.id}>{m.code} — {m.name} ({m.unit})</option>)}
+                  {materials.map((m) => <option key={m.id} value={m.id}>{m.code} {"\u2014"} {m.name} ({m.unit})</option>)}
                 </select>
               </div>
               <div><Label>Kuantitas Masuk</Label><Input type="number" value={qty} onChange={(e) => setQty(e.target.value)} min={1} required /></div>
               <div><Label>Harga Beli Satuan (Rp)</Label><CurrencyInput value={unitPrice} onValueChange={(v) => setUnitPrice(String(v))} required /></div>
               <div><Label>No. Surat Jalan / Nota</Label><Input value={externalDocNumber} onChange={(e) => setExternalDocNumber(e.target.value)} placeholder="SJ-2026-..." required /></div>
-              <div className="md:col-span-3 flex justify-end"><Button type="submit" className="bg-[#526D9B]">Posting Penerimaan Bahan</Button></div>
+              <div className="md:col-span-2"><Label>Catatan (Opsional)</Label><Input value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Keterangan tambahan" /></div>
+              <div className="flex items-end justify-end">
+                <Button type="submit" disabled={submitting} className="bg-[#526D9B]">
+                  {submitting ? "Memproses..." : "Posting Penerimaan Bahan"}
+                </Button>
+              </div>
             </form>
           </CardContent>
         </Card>
@@ -1130,4 +1228,120 @@ export function AuditLogView({ logs }: { logs: AuditLogDTO[] }) {
     { accessorKey: "newValue", header: "Detail Perubahan", cell: ({ row }) => row.original.newValue ?? "-" },
   ];
   return <DataTable columns={cols} data={logs} total={logs.length} page={1} pageSize={30} />;
+}
+
+// --- 13. HASIL TRANSAKSI ONLINE (READ-ONLY UNTUK ADMIN GUDANG) ---
+export interface OnlineSaleWarehouseRow {
+  id: string;
+  invoiceNumber: string;
+  saleDate: string;
+  channel: "ONLINE_A" | "ONLINE_B";
+  customerName: string;
+  marketplaceOrderRef?: string;
+  itemsSummary: string;
+  totalQty: number;
+  orderStatus: SaleDTO["orderStatus"];
+  paymentStatus: SaleDTO["paymentStatus"];
+}
+
+export function OnlineSalesReadOnlyView({ sales }: { sales: OnlineSaleWarehouseRow[] }) {
+  const [search, setSearch] = useState("");
+  const [channelFilter, setChannelFilter] = useState<"ALL" | "ONLINE_A" | "ONLINE_B">("ALL");
+
+  const filtered = sales.filter((s) => {
+    if (channelFilter !== "ALL" && s.channel !== channelFilter) return false;
+    const q = search.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      s.invoiceNumber.toLowerCase().includes(q) ||
+      s.customerName.toLowerCase().includes(q) ||
+      (s.marketplaceOrderRef ?? "").toLowerCase().includes(q) ||
+      s.itemsSummary.toLowerCase().includes(q)
+    );
+  });
+
+  const orderStatusClass = (status: SaleDTO["orderStatus"]) => {
+    switch (status) {
+      case "COMPLETED": return "bg-[#DDEBE3] text-[#638773] border-none";
+      case "SHIPPED":
+      case "PACKED": return "bg-[#E8EEF8] text-[#526D9B] border-none";
+      case "CANCELLED": return "bg-[#F4DFDF] text-[#BB6D70] border-none";
+      default: return "bg-[#F5E7D4] text-[#C28B50] border-none";
+    }
+  };
+
+  const cols: ColumnDef<OnlineSaleWarehouseRow>[] = [
+    { accessorKey: "invoiceNumber", header: "No. Faktur" },
+    { accessorKey: "saleDate", header: "Tanggal", cell: ({ row }) => formatTanggal(row.original.saleDate) },
+    {
+      accessorKey: "channel",
+      header: "Kanal",
+      cell: ({ row }) => (
+        <Badge variant="outline" className="bg-[#E8EEF8] text-[#526D9B] border-none">
+          {row.original.channel}
+        </Badge>
+      ),
+    },
+    {
+      accessorKey: "marketplaceOrderRef",
+      header: "No. Pesanan",
+      cell: ({ row }) => row.original.marketplaceOrderRef || "-",
+    },
+    { accessorKey: "itemsSummary", header: "Produk" },
+    {
+      accessorKey: "totalQty",
+      header: "Qty",
+      cell: ({ row }) => <span className="font-semibold">{row.original.totalQty}</span>,
+    },
+    {
+      accessorKey: "orderStatus",
+      header: "Status Pesanan",
+      cell: ({ row }) => (
+        <Badge className={orderStatusClass(row.original.orderStatus)}>
+          {row.original.orderStatus}
+        </Badge>
+      ),
+    },
+    {
+      accessorKey: "paymentStatus",
+      header: "Status Bayar",
+      cell: ({ row }) => (
+        <Badge
+          className={
+            row.original.paymentStatus === "PAID"
+              ? "bg-[#DDEBE3] text-[#638773] border-none"
+              : "bg-[#F5E7D4] text-[#C28B50] border-none"
+          }
+        >
+          {row.original.paymentStatus}
+        </Badge>
+      ),
+    },
+  ];
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap gap-2">
+        <Button type="button" size="sm" variant={channelFilter === "ALL" ? "default" : "outline"} onClick={() => setChannelFilter("ALL")}>
+          Semua Kanal
+        </Button>
+        <Button type="button" size="sm" variant={channelFilter === "ONLINE_A" ? "default" : "outline"} onClick={() => setChannelFilter("ONLINE_A")}>
+          Online A
+        </Button>
+        <Button type="button" size="sm" variant={channelFilter === "ONLINE_B" ? "default" : "outline"} onClick={() => setChannelFilter("ONLINE_B")}>
+          Online B
+        </Button>
+      </div>
+      <DataTable
+        columns={cols}
+        data={filtered}
+        total={filtered.length}
+        page={1}
+        pageSize={50}
+        searchValue={search}
+        onSearchChange={setSearch}
+        searchPlaceholder="Cari faktur, no. pesanan, pembeli, atau produk..."
+      />
+    </div>
+  );
 }

@@ -161,11 +161,38 @@ export class ErpService {
     qty: number;
     notes?: string;
   }) {
+    if (actor.role === "ADMIN_GUDANG") {
+      if (input.itemType !== "MATERIAL") {
+        throw new AppError("FORBIDDEN", "Admin Gudang hanya dapat menginput stok bahan.");
+      }
+      if (
+        input.locationCode !== "GUDANG_BAHAN_BAKU" &&
+        input.locationCode !== "GUDANG_BAHAN_PELENGKAP"
+      ) {
+        throw new AppError(
+          "FORBIDDEN",
+          "Admin Gudang hanya dapat menginput stok ke Gudang Bahan Baku atau Gudang Bahan Pelengkap."
+        );
+      }
+    }
+
     return this.uow.runInTransaction(async (tx) => {
       const refNumber = this.docNo("OPB");
       if (input.itemType === "MATERIAL") {
         const mat = await this.masterRepo.getMaterialById(input.itemId);
-        if (!mat) throw new AppError("NOT_FOUND", "Bahan tidak ditemukan di master.");
+        if (!mat || (actor.role === "ADMIN_GUDANG" && !mat.isActive)) {
+          throw new AppError("NOT_FOUND", "Bahan tidak aktif atau tidak ditemukan di master.");
+        }
+        if (actor.role === "ADMIN_GUDANG") {
+          const expectedLocation: StockLocationCode =
+            mat.materialType === "BAHAN_BAKU" ? "GUDANG_BAHAN_BAKU" : "GUDANG_BAHAN_PELENGKAP";
+          if (input.locationCode !== expectedLocation) {
+            throw new AppError(
+              "VALIDATION_ERROR",
+              `Lokasi bahan ${mat.code} harus ${expectedLocation}.`
+            );
+          }
+        }
         const bal = await this.invRepo.upsertBalanceDelta({
           itemType: "MATERIAL", itemId: mat.id, itemCode: mat.code, itemName: mat.name,
           unit: mat.unit, locationCode: input.locationCode, deltaPhysical: input.qty, minStock: mat.minStock,
@@ -175,6 +202,12 @@ export class ErpService {
           itemCode: mat.code, itemName: mat.name, locationCode: input.locationCode,
           direction: "IN", qty: input.qty, balanceAfter: bal.physicalQty,
           refType: "OPENING_BALANCE", refNumber, notes: input.notes ?? "Saldo awal stok", actorName: actor.userName,
+        }, tx);
+        await this.auditRepo.appendLog({
+          actorId: actor.userId, actorName: actor.userName, actorRole: actor.role,
+          module: "opening_balance", action: "POST_OPENING_BALANCE", entityId: mat.id,
+          newValue: `${refNumber}: ${mat.code} +${input.qty} ${mat.unit} (${input.locationCode})`,
+          createdAt: new Date().toISOString(),
         }, tx);
         return bal;
       } else {

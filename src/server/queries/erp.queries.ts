@@ -2,7 +2,7 @@ import "server-only";
 import { auth } from "@/lib/auth";
 import { requirePermission } from "@/lib/permissions";
 import { getContainer } from "@/server/container";
-import { SalesChannel, StockLocationCode } from "@/types/dto";
+import { SaleDTO, SalesChannel, StockLocationCode } from "@/types/dto";
 
 async function getSessionRole() {
   const session = await auth();
@@ -169,4 +169,66 @@ export async function queryAuditLogs(params: { page?: number; search?: string } 
   const user = await getSessionRole();
   requirePermission(user?.role, "audit_log", "view");
   return getContainer().auditRepository.listLogs({ page: params.page ?? 1, pageSize: 30, search: params.search });
+}
+
+export interface OnlineSaleWarehouseRowDTO {
+  id: string;
+  invoiceNumber: string;
+  saleDate: string;
+  channel: "ONLINE_A" | "ONLINE_B";
+  customerName: string;
+  marketplaceOrderRef?: string;
+  itemsSummary: string;
+  totalQty: number;
+  orderStatus: SaleDTO["orderStatus"];
+  paymentStatus: SaleDTO["paymentStatus"];
+}
+
+export async function queryOnlineSalesReadOnly(params: {
+  page?: number;
+  search?: string;
+  channel?: "ONLINE_A" | "ONLINE_B";
+} = {}): Promise<{ items: OnlineSaleWarehouseRowDTO[]; total: number }> {
+  const user = await getSessionRole();
+  requirePermission(user?.role, "online_sales", "view");
+
+  const allowedChannels: Array<"ONLINE_A" | "ONLINE_B"> =
+    user?.role === "ADMIN_ONLINE_A" ? ["ONLINE_A"] :
+    user?.role === "ADMIN_ONLINE_B" ? ["ONLINE_B"] :
+    params.channel ? [params.channel] : ["ONLINE_A", "ONLINE_B"];
+
+  const salesRepo = getContainer().salesRepository;
+  const results = await Promise.all(
+    allowedChannels.map((ch) =>
+      salesRepo.listSales({
+        page: params.page ?? 1,
+        pageSize: 100,
+        search: params.search,
+        filters: { channel: ch },
+      })
+    )
+  );
+
+  const items = results
+    .flatMap((r) => r.items)
+    .filter(
+      (s): s is SaleDTO & { channel: "ONLINE_A" | "ONLINE_B" } =>
+        s.channel === "ONLINE_A" || s.channel === "ONLINE_B"
+    )
+    .sort((a, b) => new Date(b.saleDate).getTime() - new Date(a.saleDate).getTime())
+    .map<OnlineSaleWarehouseRowDTO>((s) => ({
+      id: s.id,
+      invoiceNumber: s.invoiceNumber,
+      saleDate: s.saleDate,
+      channel: s.channel,
+      customerName: s.customerName,
+      marketplaceOrderRef: s.marketplaceOrderRef,
+      itemsSummary: s.items.map((it) => `${it.productName} (${it.qty} ${it.unit})`).join(", "),
+      totalQty: s.items.reduce((sum, it) => sum + it.qty, 0),
+      orderStatus: s.orderStatus,
+      paymentStatus: s.paymentStatus,
+    }));
+
+  const total = results.reduce((sum, r) => sum + r.total, 0);
+  return { items, total };
 }
