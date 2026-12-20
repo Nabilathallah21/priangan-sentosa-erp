@@ -271,3 +271,27 @@ export interface DashboardSummaryDTO {
   totalReceivables: number;
   chartSeries: { label: string; masuk: number; keluar: number; penjualan: number }[];
 }
+
+export type CancellationRequestStatus = "PENDING" | "APPROVED" | "REJECTED";
+
+export interface CancellationRequestDTO {
+  id: string;
+  saleId: string;
+  invoiceNumber: string;
+  channel: "ONLINE_A" | "ONLINE_B";
+  customerName: string;
+  marketplaceOrderRef?: string;
+  itemsSummary: string;
+  totalQty: number;
+  reason: string;
+  status: CancellationRequestStatus;
+  requestedById: string;
+  requestedByName: string;
+  requestedByRole: "ADMIN_ONLINE_A" | "ADMIN_ONLINE_B";
+  requestedAt: string;
+  resolvedById?: string;
+  resolvedByName?: string;
+  resolvedByRole?: "BOSS" | "ADMIN_GUDANG";
+  resolutionNotes?: string;
+  resolvedAt?: string;
+}

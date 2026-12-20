@@ -8,31 +8,39 @@ export type ErpModule =
   | "quality_control" | "stock_transfer" | "offline_sales" | "online_sales"
   | "payments" | "receivables" | "expenses" | "reports" | "audit_log";
 
-export type PermissionAction = "view" | "create" | "update" | "post" | "cancel" | "approve" | "export";
+export type PermissionAction =
+  | "view"
+  | "create"
+  | "update"
+  | "post"
+  | "cancel"
+  | "request_cancel"
+  | "approve"
+  | "export";
 
 type PermissionMatrix = Record<UserRole, Partial<Record<ErpModule, PermissionAction[]>>>;
 
 export const PERMISSION_MATRIX: PermissionMatrix = {
   BOSS: {
     dashboard: ["view"],
-    master_products: ["view", "create", "update"],
-    master_materials: ["view", "create", "update"],
-    master_suppliers: ["view", "create", "update"],
-    master_customers: ["view", "create", "update"],
-    master_qc_defects: ["view", "create", "update"],
-    master_users: ["view", "create", "update"],
-    opening_balance: ["view", "create", "post"],
-    inventory: ["view", "create", "post", "export"],
+    master_products: ["view", "create", "update", "cancel"],
+    master_materials: ["view", "create", "update", "cancel"],
+    master_suppliers: ["view", "create", "update", "cancel"],
+    master_customers: ["view", "create", "update", "cancel"],
+    master_qc_defects: ["view", "create", "update", "cancel"],
+    master_users: ["view", "create", "update", "cancel"],
+    opening_balance: ["view", "create", "post", "cancel"],
+    inventory: ["view", "create", "post", "cancel", "export"],
     material_receipt: ["view", "create", "post", "cancel"],
     material_issue: ["view", "create", "post", "cancel"],
     production: ["view", "create", "post", "cancel"],
     quality_control: ["view", "create", "approve", "cancel"],
     stock_transfer: ["view", "create", "post", "cancel"],
     offline_sales: ["view", "create", "post", "cancel", "export"],
-    online_sales: ["view", "create", "post", "cancel", "export"],
+    online_sales: ["view", "create", "post", "cancel", "approve", "export"],
     payments: ["view", "create", "cancel"],
     receivables: ["view", "export"],
-    expenses: ["view", "create", "update"],
+    expenses: ["view", "create", "update", "cancel"],
     reports: ["view", "export"],
     audit_log: ["view", "export"],
   },
@@ -41,18 +49,18 @@ export const PERMISSION_MATRIX: PermissionMatrix = {
     master_products: ["view"],
     master_materials: ["view"],
     master_suppliers: ["view"],
-    master_customers: ["view", "create", "update"],
+    master_customers: ["view", "create", "update", "cancel"],
     master_qc_defects: ["view"],
-    opening_balance: ["view", "create", "post"],
-    inventory: ["view", "create", "post", "export"],
-    material_receipt: ["view", "create", "post"],
-    material_issue: ["view", "create", "post"],
-    production: ["view", "create", "post"],
+    opening_balance: ["view", "create", "post", "cancel"],
+    inventory: ["view", "create", "post", "cancel", "export"],
+    material_receipt: ["view", "create", "post", "cancel"],
+    material_issue: ["view", "create", "post", "cancel"],
+    production: ["view", "create", "post", "cancel"],
     quality_control: ["view"],
-    stock_transfer: ["view", "create", "post"],
-    offline_sales: ["view", "create", "post", "export"],
-    online_sales: ["view"],
-    payments: ["view", "create"],
+    stock_transfer: ["view", "create", "post", "cancel"],
+    offline_sales: ["view", "create", "post", "cancel", "export"],
+    online_sales: ["view", "approve"],
+    payments: ["view", "create", "cancel"],
     receivables: ["view", "export"],
     reports: ["view", "export"],
   },
@@ -60,7 +68,7 @@ export const PERMISSION_MATRIX: PermissionMatrix = {
     dashboard: ["view"],
     master_products: ["view"],
     inventory: ["view"],
-    online_sales: ["view", "create", "post", "export"],
+    online_sales: ["view", "create", "post", "request_cancel", "export"],
     payments: ["view", "create"],
     reports: ["view"],
   },
@@ -68,7 +76,7 @@ export const PERMISSION_MATRIX: PermissionMatrix = {
     dashboard: ["view"],
     master_products: ["view"],
     inventory: ["view"],
-    online_sales: ["view", "create", "post", "export"],
+    online_sales: ["view", "create", "post", "request_cancel", "export"],
     payments: ["view", "create"],
     reports: ["view"],
   },

@@ -10,7 +10,8 @@ import { ActionResult } from "@/types/action";
 import {
   productSchema, materialSchema, supplierSchema, customerSchema,
   openingBalanceSchema, materialReceiptSchema, productionSchema,
-  qcSchema, stockTransferSchema, saleSchema, paymentSchema, monthlySalarySchema
+  qcSchema, stockTransferSchema, saleSchema, paymentSchema, monthlySalarySchema,
+  cancelDocumentSchema, deleteEntitySchema, requestOnlineCancellationSchema, resolveCancellationRequestSchema
 } from "@/lib/validations/erp.schema";
 
 const entityIdSchema = z.string().trim().min(1, "ID tidak valid.").max(100, "ID tidak valid.");
@@ -208,6 +209,8 @@ export async function postProductionAction(raw: unknown): Promise<ActionResult<u
     revalidatePath("/boss/produksi");
     revalidatePath("/gudang/produksi");
     revalidatePath("/boss/qc");
+    revalidatePath("/boss/stok");
+    revalidatePath("/gudang/stok");
     return { ok: true, data };
   } catch (err) {
     return toActionError(err);
@@ -382,6 +385,284 @@ export async function toggleUserStatusAction(id: string, isActive: boolean): Pro
     }
     const data = await getContainer().erpService.toggleUserStatus(actor, parsedId.data, parsedActive.data);
     revalidatePath("/boss/master/pengguna");
+    return { ok: true, data };
+  } catch (err) {
+    return toActionError(err);
+  }
+}
+
+// === ACTIONS HAPUS / BATALKAN SALAH PENCATATAN & PENGAJUAN ONLINE ===
+
+function revalidateAllErpPaths() {
+  const paths = [
+    "/boss",
+    "/boss/master/produk",
+    "/boss/master/bahan",
+    "/boss/master/supplier",
+    "/boss/master/pelanggan",
+    "/boss/master/kategori-qc",
+    "/boss/master/saldo-awal",
+    "/boss/master/pengguna",
+    "/boss/penerimaan-bahan",
+    "/boss/produksi",
+    "/boss/qc",
+    "/boss/stok",
+    "/boss/transaksi",
+    "/boss/piutang",
+    "/boss/pengeluaran",
+    "/boss/laporan",
+    "/boss/audit-log",
+    "/gudang",
+    "/gudang/stok",
+    "/gudang/stok-bahan",
+    "/gudang/barang-masuk",
+    "/gudang/produksi",
+    "/gudang/transfer-online",
+    "/gudang/penjualan-offline",
+    "/gudang/riwayat-offline",
+    "/gudang/pelanggan",
+    "/gudang/piutang",
+    "/gudang/transaksi-online",
+    "/gudang/laporan",
+    "/online-a",
+    "/online-a/stok",
+    "/online-a/transaksi",
+    "/online-a/riwayat",
+    "/online-b",
+    "/online-b/stok",
+    "/online-b/transaksi",
+    "/online-b/riwayat",
+  ];
+  for (const p of paths) revalidatePath(p);
+}
+
+export async function deleteUserAction(raw: unknown): Promise<ActionResult<unknown>> {
+  try {
+    const actor = await requireActor();
+    requirePermission(actor.role, "master_users", "cancel");
+    const parsed = deleteEntitySchema.safeParse(raw);
+    if (!parsed.success) throw new AppError("VALIDATION_ERROR", parsed.error.issues[0]?.message ?? "Data tidak valid.");
+    const data = await getContainer().erpService.deleteUser(actor, parsed.data.id, parsed.data.reason);
+    revalidateAllErpPaths();
+    return { ok: true, data };
+  } catch (err) {
+    return toActionError(err);
+  }
+}
+
+export async function deleteProductAction(raw: unknown): Promise<ActionResult<unknown>> {
+  try {
+    const actor = await requireActor();
+    requirePermission(actor.role, "master_products", "cancel");
+    const parsed = deleteEntitySchema.safeParse(raw);
+    if (!parsed.success) throw new AppError("VALIDATION_ERROR", parsed.error.issues[0]?.message ?? "Data tidak valid.");
+    const data = await getContainer().erpService.deleteProduct(actor, parsed.data.id, parsed.data.reason);
+    revalidateAllErpPaths();
+    return { ok: true, data };
+  } catch (err) {
+    return toActionError(err);
+  }
+}
+
+export async function deleteMaterialAction(raw: unknown): Promise<ActionResult<unknown>> {
+  try {
+    const actor = await requireActor();
+    requirePermission(actor.role, "master_materials", "cancel");
+    const parsed = deleteEntitySchema.safeParse(raw);
+    if (!parsed.success) throw new AppError("VALIDATION_ERROR", parsed.error.issues[0]?.message ?? "Data tidak valid.");
+    const data = await getContainer().erpService.deleteMaterial(actor, parsed.data.id, parsed.data.reason);
+    revalidateAllErpPaths();
+    return { ok: true, data };
+  } catch (err) {
+    return toActionError(err);
+  }
+}
+
+export async function deleteSupplierAction(raw: unknown): Promise<ActionResult<unknown>> {
+  try {
+    const actor = await requireActor();
+    requirePermission(actor.role, "master_suppliers", "cancel");
+    const parsed = deleteEntitySchema.safeParse(raw);
+    if (!parsed.success) throw new AppError("VALIDATION_ERROR", parsed.error.issues[0]?.message ?? "Data tidak valid.");
+    const data = await getContainer().erpService.deleteSupplier(actor, parsed.data.id, parsed.data.reason);
+    revalidateAllErpPaths();
+    return { ok: true, data };
+  } catch (err) {
+    return toActionError(err);
+  }
+}
+
+export async function deleteCustomerAction(raw: unknown): Promise<ActionResult<unknown>> {
+  try {
+    const actor = await requireActor();
+    requirePermission(actor.role, "master_customers", "cancel");
+    const parsed = deleteEntitySchema.safeParse(raw);
+    if (!parsed.success) throw new AppError("VALIDATION_ERROR", parsed.error.issues[0]?.message ?? "Data tidak valid.");
+    const data = await getContainer().erpService.deleteCustomer(actor, parsed.data.id, parsed.data.reason);
+    revalidateAllErpPaths();
+    return { ok: true, data };
+  } catch (err) {
+    return toActionError(err);
+  }
+}
+
+export async function deleteQcDefectAction(raw: unknown): Promise<ActionResult<unknown>> {
+  try {
+    const actor = await requireActor();
+    requirePermission(actor.role, "master_qc_defects", "cancel");
+    const parsed = deleteEntitySchema.safeParse(raw);
+    if (!parsed.success) throw new AppError("VALIDATION_ERROR", parsed.error.issues[0]?.message ?? "Data tidak valid.");
+    const data = await getContainer().erpService.deleteQcDefectCategory(actor, parsed.data.id, parsed.data.reason);
+    revalidateAllErpPaths();
+    return { ok: true, data };
+  } catch (err) {
+    return toActionError(err);
+  }
+}
+
+export async function cancelOpeningBalanceAction(raw: unknown): Promise<ActionResult<unknown>> {
+  try {
+    const actor = await requireActor();
+    requirePermission(actor.role, "opening_balance", "cancel");
+    const parsed = cancelDocumentSchema.safeParse(raw);
+    if (!parsed.success) throw new AppError("VALIDATION_ERROR", parsed.error.issues[0]?.message ?? "Data pembatalan tidak valid.");
+    const data = await getContainer().erpService.cancelOpeningBalance(actor, parsed.data.id, parsed.data.reason);
+    revalidateAllErpPaths();
+    return { ok: true, data };
+  } catch (err) {
+    return toActionError(err);
+  }
+}
+
+export async function cancelMaterialReceiptAction(raw: unknown): Promise<ActionResult<unknown>> {
+  try {
+    const actor = await requireActor();
+    requirePermission(actor.role, "material_receipt", "cancel");
+    const parsed = cancelDocumentSchema.safeParse(raw);
+    if (!parsed.success) throw new AppError("VALIDATION_ERROR", parsed.error.issues[0]?.message ?? "Data pembatalan tidak valid.");
+    const data = await getContainer().erpService.cancelMaterialReceipt(actor, parsed.data.id, parsed.data.reason);
+    revalidateAllErpPaths();
+    return { ok: true, data };
+  } catch (err) {
+    return toActionError(err);
+  }
+}
+
+export async function cancelProductionAction(raw: unknown): Promise<ActionResult<unknown>> {
+  try {
+    const actor = await requireActor();
+    requirePermission(actor.role, "production", "cancel");
+    const parsed = cancelDocumentSchema.safeParse(raw);
+    if (!parsed.success) throw new AppError("VALIDATION_ERROR", parsed.error.issues[0]?.message ?? "Data pembatalan tidak valid.");
+    const data = await getContainer().erpService.cancelProduction(actor, parsed.data.id, parsed.data.reason);
+    revalidateAllErpPaths();
+    return { ok: true, data };
+  } catch (err) {
+    return toActionError(err);
+  }
+}
+
+export async function cancelQcInspectionAction(raw: unknown): Promise<ActionResult<unknown>> {
+  try {
+    const actor = await requireActor();
+    requirePermission(actor.role, "quality_control", "cancel");
+    const parsed = cancelDocumentSchema.safeParse(raw);
+    if (!parsed.success) throw new AppError("VALIDATION_ERROR", parsed.error.issues[0]?.message ?? "Data pembatalan tidak valid.");
+    const data = await getContainer().erpService.cancelQcInspection(actor, parsed.data.id, parsed.data.reason);
+    revalidateAllErpPaths();
+    return { ok: true, data };
+  } catch (err) {
+    return toActionError(err);
+  }
+}
+
+export async function cancelStockTransferAction(raw: unknown): Promise<ActionResult<unknown>> {
+  try {
+    const actor = await requireActor();
+    requirePermission(actor.role, "stock_transfer", "cancel");
+    const parsed = cancelDocumentSchema.safeParse(raw);
+    if (!parsed.success) throw new AppError("VALIDATION_ERROR", parsed.error.issues[0]?.message ?? "Data pembatalan tidak valid.");
+    const data = await getContainer().erpService.cancelStockTransfer(actor, parsed.data.id, parsed.data.reason);
+    revalidateAllErpPaths();
+    return { ok: true, data };
+  } catch (err) {
+    return toActionError(err);
+  }
+}
+
+export async function cancelSaleAction(raw: unknown): Promise<ActionResult<unknown>> {
+  try {
+    const actor = await requireActor();
+    const parsed = cancelDocumentSchema.safeParse(raw);
+    if (!parsed.success) throw new AppError("VALIDATION_ERROR", parsed.error.issues[0]?.message ?? "Data pembatalan tidak valid.");
+    if (actor.role === "ADMIN_ONLINE_A" || actor.role === "ADMIN_ONLINE_B") {
+      throw new AppError("FORBIDDEN", "Admin Online harus mengajukan pembatalan ke Boss atau Admin Gudang.");
+    }
+    const sale = await getContainer().salesRepository.getSaleById(parsed.data.id);
+    if (!sale) throw new AppError("NOT_FOUND", "Faktur penjualan tidak ditemukan.");
+    if (sale.channel === "OFFLINE") {
+      requirePermission(actor.role, "offline_sales", "cancel");
+    } else {
+      requirePermission(actor.role, "online_sales", "cancel");
+    }
+    const data = await getContainer().erpService.cancelSale(actor, parsed.data.id, parsed.data.reason);
+    revalidateAllErpPaths();
+    return { ok: true, data };
+  } catch (err) {
+    return toActionError(err);
+  }
+}
+
+export async function requestOnlineCancellationAction(raw: unknown): Promise<ActionResult<unknown>> {
+  try {
+    const actor = await requireActor();
+    requirePermission(actor.role, "online_sales", "request_cancel");
+    const parsed = requestOnlineCancellationSchema.safeParse(raw);
+    if (!parsed.success) throw new AppError("VALIDATION_ERROR", parsed.error.issues[0]?.message ?? "Data pengajuan tidak valid.");
+    const data = await getContainer().erpService.requestOnlineSaleCancellation(actor, parsed.data);
+    revalidateAllErpPaths();
+    return { ok: true, data };
+  } catch (err) {
+    return toActionError(err);
+  }
+}
+
+export async function resolveCancellationRequestAction(raw: unknown): Promise<ActionResult<unknown>> {
+  try {
+    const actor = await requireActor();
+    requirePermission(actor.role, "online_sales", "approve");
+    const parsed = resolveCancellationRequestSchema.safeParse(raw);
+    if (!parsed.success) throw new AppError("VALIDATION_ERROR", parsed.error.issues[0]?.message ?? "Data keputusan tidak valid.");
+    const data = await getContainer().erpService.resolveCancellationRequest(actor, parsed.data);
+    revalidateAllErpPaths();
+    return { ok: true, data };
+  } catch (err) {
+    return toActionError(err);
+  }
+}
+
+export async function deletePaymentAction(raw: unknown): Promise<ActionResult<unknown>> {
+  try {
+    const actor = await requireActor();
+    requirePermission(actor.role, "payments", "cancel");
+    const parsed = cancelDocumentSchema.safeParse(raw);
+    if (!parsed.success) throw new AppError("VALIDATION_ERROR", parsed.error.issues[0]?.message ?? "Data pembatalan tidak valid.");
+    const data = await getContainer().erpService.deletePayment(actor, parsed.data.id, parsed.data.reason);
+    revalidateAllErpPaths();
+    return { ok: true, data };
+  } catch (err) {
+    return toActionError(err);
+  }
+}
+
+export async function deleteMonthlySalaryAction(raw: unknown): Promise<ActionResult<unknown>> {
+  try {
+    const actor = await requireActor();
+    requirePermission(actor.role, "expenses", "cancel");
+    const parsed = cancelDocumentSchema.safeParse(raw);
+    if (!parsed.success) throw new AppError("VALIDATION_ERROR", parsed.error.issues[0]?.message ?? "Data pembatalan tidak valid.");
+    const data = await getContainer().erpService.deleteMonthlySalary(actor, parsed.data.id, parsed.data.reason);
+    revalidateAllErpPaths();
     return { ok: true, data };
   } catch (err) {
     return toActionError(err);

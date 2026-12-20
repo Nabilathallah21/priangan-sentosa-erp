@@ -163,4 +163,16 @@ export class SupabaseUserRepository implements UserRepository {
     }
     return mapUser(updated as unknown as UserPublicRow);
   }
+
+  async deleteUser(id: string): Promise<void> {
+    const sb = getSupabaseAdmin();
+    const { error } = await sb.from("users").delete().eq("id", id);
+    if (error) {
+      console.error("[deleteUser]", error);
+      if (error.code === "23503") {
+        throw new AppError("INVALID_STATE", "Pengguna tidak dapat dihapus karena masih terhubung dengan data lain. Nonaktifkan akun saja.");
+      }
+      throw new AppError("INTERNAL_ERROR", "Gagal menghapus pengguna.");
+    }
+  }
 }

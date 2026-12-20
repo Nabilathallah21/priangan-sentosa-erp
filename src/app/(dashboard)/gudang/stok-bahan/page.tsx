@@ -1,13 +1,17 @@
 import { auth } from "@/lib/auth";
 import { requirePermission } from "@/lib/permissions";
-import { queryMaterials, queryStockBalances } from "@/server/queries/erp.queries";
+import { queryMaterials, queryStockBalances, queryInventoryMovements } from "@/server/queries/erp.queries";
 import { OpeningBalanceView } from "@/features/erp-views/InteractiveModules";
 
 export default async function GudangInputStokBahanPage() {
   const session = await auth();
   requirePermission(session?.user?.role, "opening_balance", "post");
 
-  const [m, b] = await Promise.all([queryMaterials(), queryStockBalances()]);
+  const [m, b, mov] = await Promise.all([
+    queryMaterials(),
+    queryStockBalances(),
+    queryInventoryMovements(),
+  ]);
   const activeMaterials = m.items.filter((item) => item.isActive);
   const materialBalances = b.items.filter(
     (bal) =>
@@ -22,7 +26,9 @@ export default async function GudangInputStokBahanPage() {
         products={[]}
         materials={activeMaterials}
         balances={materialBalances}
+        movements={mov.items}
         materialsOnly={true}
+        canCancel={true}
       />
     </div>
   );

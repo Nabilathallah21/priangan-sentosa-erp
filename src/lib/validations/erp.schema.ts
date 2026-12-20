@@ -59,14 +59,20 @@ export const materialReceiptSchema = z.object({
   notes: z.string().optional(),
 });
 
+export const productionMaterialItemSchema = z.object({
+  materialId: z.string().min(1, "Bahan terpakai wajib dipilih"),
+  qtyUsed: z.coerce.number().int().min(1, "Jumlah bahan terpakai minimal 1"),
+});
+
 export const productionSchema = z.object({
   productionDate: z.string().min(1),
   batchCode: z.string().min(2, "Kode batch wajib diisi"),
   productId: z.string().min(1, "Produk jadi wajib dipilih"),
   targetQty: z.coerce.number().int().min(1),
   actualQty: z.coerce.number().int().min(1, "Hasil produksi minimal 1"),
-  materialId: z.string().min(1, "Bahan terpakai wajib dipilih"),
-  materialQtyUsed: z.coerce.number().int().min(1, "Jumlah bahan terpakai minimal 1"),
+  materials: z
+    .array(productionMaterialItemSchema)
+    .min(1, "Minimal pilih 1 jenis bahan terpakai"),
   notes: z.string().optional(),
 });
 
@@ -115,4 +121,25 @@ export const monthlySalarySchema = z.object({
   paymentDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Format tanggal harus YYYY-MM-DD"),
   totalAmount: z.coerce.number().int().min(0, "Total gaji tidak boleh negatif"),
   notes: z.string().optional(),
+});
+
+export const cancelDocumentSchema = z.object({
+  id: z.string().trim().min(1, "ID dokumen wajib diisi"),
+  reason: z.string().trim().min(3, "Alasan pembatalan minimal 3 karakter").max(300, "Alasan maksimal 300 karakter"),
+});
+
+export const deleteEntitySchema = z.object({
+  id: z.string().trim().min(1, "ID data wajib diisi"),
+  reason: z.string().trim().max(300, "Alasan maksimal 300 karakter").optional(),
+});
+
+export const requestOnlineCancellationSchema = z.object({
+  saleId: z.string().trim().min(1, "ID faktur wajib diisi"),
+  reason: z.string().trim().min(3, "Alasan pengajuan pembatalan minimal 3 karakter").max(300, "Alasan maksimal 300 karakter"),
+});
+
+export const resolveCancellationRequestSchema = z.object({
+  requestId: z.string().trim().min(1, "ID pengajuan wajib diisi"),
+  decision: z.enum(["APPROVED", "REJECTED"]),
+  resolutionNotes: z.string().trim().max(300, "Catatan keputusan maksimal 300 karakter").optional(),
 });

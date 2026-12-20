@@ -15,6 +15,7 @@ export default async function GudangBarangMasukPage() {
         suppliers={s.items}
         materials={m.items}
         canPost={true}
+        canCancel={true}
       />
     </div>
   );

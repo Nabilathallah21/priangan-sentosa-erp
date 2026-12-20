@@ -1,11 +1,22 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { ColumnDef } from "@tanstack/react-table";
-import { Plus, CheckCircle2, FileSpreadsheet, Printer } from "lucide-react";
+import {
+  Plus,
+  Trash2,
+  CheckCircle2,
+  FileSpreadsheet,
+  Printer,
+  Ban,
+  Send,
+  XCircle,
+} from "lucide-react";
 import { DataTable } from "@/components/tables/DataTable";
 import { StatusBadge } from "@/components/shared/StatusBadge";
+import { ReasonActionDialog } from "@/components/shared/ReasonActionDialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -16,20 +27,265 @@ import {
   QcDefectCategoryDTO, StockBalanceDTO, InventoryMovementDTO,
   MaterialReceiptDTO, ProductionOrderDTO, QcInspectionDTO,
   StockTransferDTO, SaleDTO, PaymentDTO, MonthlySalaryDTO,
-  AuditLogDTO, ProfitReportRowDTO, UserDTO, SalesChannel
+  AuditLogDTO, ProfitReportRowDTO, UserDTO, SalesChannel,
+  CancellationRequestDTO
 } from "@/types/dto";
 import {
   createProductAction, toggleProductAction, createMaterialAction,
   createSupplierAction, createCustomerAction, createQcDefectAction,
   postOpeningBalanceAction, postMaterialReceiptAction, postProductionAction,
   approveQcAction, postStockTransferAction, postSaleAction,
-  recordPaymentAction, updateOnlineOrderStatusAction, saveMonthlySalaryAction, createUserAction, toggleUserStatusAction
+  recordPaymentAction, updateOnlineOrderStatusAction, saveMonthlySalaryAction,
+  createUserAction, toggleUserStatusAction,
+  deleteUserAction, deleteProductAction, deleteMaterialAction,
+  deleteSupplierAction, deleteCustomerAction, deleteQcDefectAction,
+  cancelOpeningBalanceAction, cancelMaterialReceiptAction, cancelProductionAction,
+  cancelQcInspectionAction, cancelStockTransferAction, cancelSaleAction,
+  requestOnlineCancellationAction, resolveCancellationRequestAction,
+  deletePaymentAction, deleteMonthlySalaryAction
 } from "@/server/actions/erp.actions";
 import { formatRupiah, formatTanggal, formatTanggalWaktu } from "@/lib/utils";
 import { CurrencyInput } from "@/components/ui/currency-input";
 
+function getJakartaToday(): string {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Jakarta",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date());
+}
+
+// --- 0. PANEL PENGAJUAN PEMBATALAN ONLINE (BEBAS NOMINAL UNTUK AMAN GUDANG) ---
+export function CancellationRequestsPanel({
+  requests,
+  canApprove = false,
+  title = "Pengajuan Pembatalan Transaksi Online",
+}: {
+  requests: CancellationRequestDTO[];
+  canApprove?: boolean;
+  title?: string;
+}) {
+  const router = useRouter();
+  const [statusFilter, setStatusFilter] = useState<"ALL" | "PENDING" | "APPROVED" | "REJECTED">("PENDING");
+  const [decisionTarget, setDecisionTarget] = useState<{
+    req: CancellationRequestDTO;
+    decision: "APPROVED" | "REJECTED";
+  } | null>(null);
+
+  const pendingCount = requests.filter((r) => r.status === "PENDING").length;
+  const filtered = requests.filter((r) =>
+    statusFilter === "ALL" ? true : r.status === statusFilter
+  );
+
+  const statusBadge = (status: CancellationRequestDTO["status"]) => {
+    switch (status) {
+      case "APPROVED":
+        return <Badge className="bg-[#DDEBE3] text-[#638773] border-none">Disetujui</Badge>;
+      case "REJECTED":
+        return <Badge className="bg-[#F4DFDF] text-[#BB6D70] border-none">Ditolak</Badge>;
+      default:
+        return <Badge className="bg-[#F5E7D4] text-[#C28B50] border-none">Menunggu ACC</Badge>;
+    }
+  };
+
+  const cols: ColumnDef<CancellationRequestDTO>[] = [
+    {
+      accessorKey: "requestedAt",
+      header: "Waktu Pengajuan",
+      cell: ({ row }) => formatTanggalWaktu(row.original.requestedAt),
+    },
+    {
+      accessorKey: "channel",
+      header: "Kanal",
+      cell: ({ row }) => (
+        <Badge variant="outline" className="bg-[#E8EEF8] text-[#526D9B] border-none">
+          {row.original.channel}
+        </Badge>
+      ),
+    },
+    { accessorKey: "invoiceNumber", header: "No. Faktur" },
+    {
+      accessorKey: "marketplaceOrderRef",
+      header: "No. Pesanan",
+      cell: ({ row }) => row.original.marketplaceOrderRef || "-",
+    },
+    { accessorKey: "itemsSummary", header: "Produk" },
+    {
+      accessorKey: "totalQty",
+      header: "Qty",
+      cell: ({ row }) => <span className="font-semibold">{row.original.totalQty}</span>,
+    },
+    {
+      accessorKey: "reason",
+      header: "Alasan Pengaju",
+      cell: ({ row }) => (
+        <div className="max-w-[220px] text-xs">
+          <p className="text-[#1F2937]">{row.original.reason}</p>
+          <p className="text-[#6B7280]">Oleh: {row.original.requestedByName}</p>
+        </div>
+      ),
+    },
+    {
+      accessorKey: "status",
+      header: "Status",
+      cell: ({ row }) => statusBadge(row.original.status),
+    },
+    {
+      id: "resolution",
+      header: "Keputusan",
+      cell: ({ row }) =>
+        row.original.resolvedByName ? (
+          <div className="max-w-[200px] text-xs">
+            <p className="font-medium text-[#1F2937]">{row.original.resolvedByName}</p>
+            {row.original.resolutionNotes && (
+              <p className="text-[#6B7280]">{row.original.resolutionNotes}</p>
+            )}
+          </div>
+        ) : (
+          <span className="text-xs text-[#9CA3AF]">-</span>
+        ),
+    },
+    ...(canApprove
+      ? [{
+          id: "actions",
+          header: "Aksi",
+          cell: ({ row }: { row: { original: CancellationRequestDTO } }) =>
+            row.original.status === "PENDING" ? (
+              <div className="flex items-center gap-1.5">
+                <Button
+                  size="sm"
+                  className="bg-[#638773] hover:bg-[#527361] text-white h-8 px-2.5"
+                  onClick={() => setDecisionTarget({ req: row.original, decision: "APPROVED" })}
+                >
+                  <CheckCircle2 className="mr-1 h-3.5 w-3.5" /> Setujui
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="border-[#BB6D70] text-[#BB6D70] hover:bg-[#F4DFDF] h-8 px-2.5"
+                  onClick={() => setDecisionTarget({ req: row.original, decision: "REJECTED" })}
+                >
+                  <XCircle className="mr-1 h-3.5 w-3.5" /> Tolak
+                </Button>
+              </div>
+            ) : (
+              <span className="text-xs text-[#9CA3AF]">Selesai</span>
+            ),
+        }]
+      : []),
+  ];
+
+  return (
+    <Card className="border-[#E5E7EB] shadow-none">
+      <CardHeader className="pb-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <CardTitle className="text-base">{title}</CardTitle>
+            {pendingCount > 0 && (
+              <Badge className="bg-[#F5E7D4] text-[#C28B50] border-none">
+                {pendingCount} Menunggu
+              </Badge>
+            )}
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {(["PENDING", "APPROVED", "REJECTED", "ALL"] as const).map((st) => (
+              <Button
+                key={st}
+                type="button"
+                size="sm"
+                variant={statusFilter === st ? "default" : "outline"}
+                onClick={() => setStatusFilter(st)}
+                className="h-8 text-xs"
+              >
+                {st === "PENDING"
+                  ? "Menunggu"
+                  : st === "APPROVED"
+                  ? "Disetujui"
+                  : st === "REJECTED"
+                  ? "Ditolak"
+                  : "Semua"}
+              </Button>
+            ))}
+          </div>
+        </div>
+      </CardHeader>
+      <CardContent>
+        {filtered.length === 0 ? (
+          <p className="text-sm text-[#6B7280]">
+            Tidak ada data pengajuan pembatalan pada filter ini.
+          </p>
+        ) : (
+          <DataTable columns={cols} data={filtered} total={filtered.length} page={1} pageSize={20} />
+        )}
+      </CardContent>
+
+      <ReasonActionDialog
+        open={Boolean(decisionTarget)}
+        title={
+          decisionTarget?.decision === "APPROVED"
+            ? `Setujui Pembatalan ${decisionTarget.req.invoiceNumber}?`
+            : `Tolak Pembatalan ${decisionTarget?.req.invoiceNumber ?? ""}?`
+        }
+        description={
+          decisionTarget
+            ? `${decisionTarget.req.channel} - ${decisionTarget.req.itemsSummary} (Qty: ${decisionTarget.req.totalQty}). Alasan pengaju: "${decisionTarget.req.reason}"`
+            : ""
+        }
+        noteHint={
+          decisionTarget?.decision === "APPROVED"
+            ? "Jika disetujui, status faktur menjadi CANCELLED dan stok barang otomatis kembali ke kanal asal melalui mutasi REVERSAL."
+            : "Faktur tetap aktif dan stok tidak berubah."
+        }
+        confirmLabel={decisionTarget?.decision === "APPROVED" ? "Setujui & Kembalikan Stok" : "Tolak Pengajuan"}
+        confirmVariant={decisionTarget?.decision === "APPROVED" ? "success" : "danger"}
+        requireReason={false}
+        reasonLabel="Catatan Keputusan"
+        reasonPlaceholder="Catatan tambahan untuk Admin Online (opsional)..."
+        onClose={() => setDecisionTarget(null)}
+        onConfirm={async (notes) => {
+          if (!decisionTarget) return false;
+          const res = await resolveCancellationRequestAction({
+            requestId: decisionTarget.req.id,
+            decision: decisionTarget.decision,
+            resolutionNotes: notes || undefined,
+          });
+          if (!res.ok) {
+            toast.error(res.error.message);
+            return false;
+          }
+          const payload = res.data as { hasPayments?: boolean } | undefined;
+          if (decisionTarget.decision === "APPROVED") {
+            toast.success("Pengajuan pembatalan disetujui & stok berhasil dikembalikan.");
+            if (payload?.hasPayments) {
+              toast.warning(
+                "Faktur ini sudah memiliki catatan pembayaran masuk. Periksa menu Piutang / Pembayaran bila dana perlu direfund dan dihapus."
+              );
+            }
+          } else {
+            toast.success("Pengajuan pembatalan ditolak.");
+          }
+          router.refresh();
+          return true;
+        }}
+      />
+    </Card>
+  );
+}
+
 // --- 1. DATA PRODUK ---
-export function ProductMasterView({ initialItems, total, canEdit }: { initialItems: ProductMasterDTO[]; total: number; canEdit: boolean }) {
+export function ProductMasterView({
+  initialItems,
+  total,
+  canEdit,
+  canDelete = false,
+}: {
+  initialItems: ProductMasterDTO[];
+  total: number;
+  canEdit: boolean;
+  canDelete?: boolean;
+}) {
+  const router = useRouter();
   const [search, setSearch] = useState("");
   const [code, setCode] = useState("");
   const [name, setName] = useState("");
@@ -39,6 +295,7 @@ export function ProductMasterView({ initialItems, total, canEdit }: { initialIte
   const [minStock, setMinStock] = useState("100");
   const [onlineChannel, setOnlineChannel] = useState<"ONLINE_A" | "ONLINE_B" | "NONE">("ONLINE_A");
   const [submitting, setSubmitting] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<ProductMasterDTO | null>(null);
 
   const filtered = initialItems.filter((p) =>
     p.code.toLowerCase().includes(search.toLowerCase()) || p.name.toLowerCase().includes(search.toLowerCase())
@@ -57,6 +314,7 @@ export function ProductMasterView({ initialItems, total, canEdit }: { initialIte
     if (!res.ok) return toast.error(res.error.message);
     toast.success("Produk master berhasil ditambahkan.");
     setCode(""); setName("");
+    router.refresh();
   }
 
   const columns: ColumnDef<ProductMasterDTO>[] = [
@@ -83,22 +341,40 @@ export function ProductMasterView({ initialItems, total, canEdit }: { initialIte
         </Badge>
       ),
     },
-    ...(canEdit
+    ...(canEdit || canDelete
       ? [{
           id: "actions",
           header: "Aksi",
           cell: ({ row }: { row: { original: ProductMasterDTO } }) => (
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={async () => {
-                const res = await toggleProductAction(row.original.id, !row.original.isActive);
-                if (!res.ok) toast.error(res.error.message);
-                else toast.success("Status produk diperbarui.");
-              }}
-            >
-              {row.original.isActive ? "Nonaktifkan" : "Aktifkan"}
-            </Button>
+            <div className="flex items-center gap-1.5">
+              {canEdit && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={async () => {
+                    const res = await toggleProductAction(row.original.id, !row.original.isActive);
+                    if (!res.ok) toast.error(res.error.message);
+                    else {
+                      toast.success("Status produk diperbarui.");
+                      router.refresh();
+                    }
+                  }}
+                >
+                  {row.original.isActive ? "Nonaktifkan" : "Aktifkan"}
+                </Button>
+              )}
+              {canDelete && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="border-[#BB6D70] text-[#BB6D70] hover:bg-[#F4DFDF]"
+                  onClick={() => setDeleteTarget(row.original)}
+                  title="Hapus permanen (hanya jika belum pernah dipakai)"
+                >
+                  <Trash2 className="mr-1 h-3.5 w-3.5" /> Hapus
+                </Button>
+              )}
+            </div>
           ),
         }]
       : []),
@@ -140,12 +416,45 @@ export function ProductMasterView({ initialItems, total, canEdit }: { initialIte
         </Card>
       )}
       <DataTable columns={columns} data={filtered} total={total} page={1} pageSize={20} searchValue={search} onSearchChange={setSearch} searchPlaceholder="Cari kode atau nama produk..." />
+      <ReasonActionDialog
+        open={Boolean(deleteTarget)}
+        title={`Hapus Produk ${deleteTarget?.code ?? ""}?`}
+        description={`Produk "${deleteTarget?.name ?? ""}" akan dihapus permanen dari master data.`}
+        noteHint="Sistem otomatis menolak penghapusan jika produk sudah memiliki riwayat stok, produksi, QC, transfer, atau penjualan. Nonaktifkan produk saja jika sudah pernah dipakai."
+        confirmLabel="Hapus Permanen"
+        requireReason={false}
+        reasonLabel="Alasan Penghapusan"
+        reasonPlaceholder="Contoh: Salah input kode produk..."
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={async (reason) => {
+          if (!deleteTarget) return false;
+          const res = await deleteProductAction({ id: deleteTarget.id, reason: reason || undefined });
+          if (!res.ok) {
+            toast.error(res.error.message);
+            return false;
+          }
+          toast.success("Produk berhasil dihapus.");
+          router.refresh();
+          return true;
+        }}
+      />
     </div>
   );
 }
 
 // --- 2. DATA BAHAN ---
-export function MaterialMasterView({ initialItems, total, canEdit }: { initialItems: MaterialMasterDTO[]; total: number; canEdit: boolean }) {
+export function MaterialMasterView({
+  initialItems,
+  total,
+  canEdit,
+  canDelete = false,
+}: {
+  initialItems: MaterialMasterDTO[];
+  total: number;
+  canEdit: boolean;
+  canDelete?: boolean;
+}) {
+  const router = useRouter();
   const [search, setSearch] = useState("");
   const [code, setCode] = useState("");
   const [name, setName] = useState("");
@@ -153,6 +462,7 @@ export function MaterialMasterView({ initialItems, total, canEdit }: { initialIt
   const [category, setCategory] = useState("Bahan Utama");
   const [unit, setUnit] = useState("Kg");
   const [minStock, setMinStock] = useState("100");
+  const [deleteTarget, setDeleteTarget] = useState<MaterialMasterDTO | null>(null);
 
   const filtered = initialItems.filter((m) =>
     m.code.toLowerCase().includes(search.toLowerCase()) || m.name.toLowerCase().includes(search.toLowerCase())
@@ -164,6 +474,7 @@ export function MaterialMasterView({ initialItems, total, canEdit }: { initialIt
     if (!res.ok) return toast.error(res.error.message);
     toast.success("Data bahan berhasil disimpan.");
     setCode(""); setName("");
+    router.refresh();
   }
 
   const columns: ColumnDef<MaterialMasterDTO>[] = [
@@ -180,6 +491,22 @@ export function MaterialMasterView({ initialItems, total, canEdit }: { initialIt
     },
     { accessorKey: "unit", header: "Satuan" },
     { accessorKey: "minStock", header: "Stok Min" },
+    ...(canDelete
+      ? [{
+          id: "actions",
+          header: "Aksi",
+          cell: ({ row }: { row: { original: MaterialMasterDTO } }) => (
+            <Button
+              size="sm"
+              variant="outline"
+              className="border-[#BB6D70] text-[#BB6D70] hover:bg-[#F4DFDF]"
+              onClick={() => setDeleteTarget(row.original)}
+            >
+              <Trash2 className="mr-1 h-3.5 w-3.5" /> Hapus
+            </Button>
+          ),
+        }]
+      : []),
   ];
 
   return (
@@ -214,24 +541,77 @@ export function MaterialMasterView({ initialItems, total, canEdit }: { initialIt
         </Card>
       )}
       <DataTable columns={columns} data={filtered} total={total} page={1} pageSize={50} searchValue={search} onSearchChange={setSearch} />
+      <ReasonActionDialog
+        open={Boolean(deleteTarget)}
+        title={`Hapus Bahan ${deleteTarget?.code ?? ""}?`}
+        description={`Bahan "${deleteTarget?.name ?? ""}" akan dihapus permanen dari master data.`}
+        noteHint="Sistem otomatis menolak jika bahan sudah memiliki riwayat stok, penerimaan, atau pemakaian produksi."
+        confirmLabel="Hapus Permanen"
+        requireReason={false}
+        reasonLabel="Alasan Penghapusan"
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={async (reason) => {
+          if (!deleteTarget) return false;
+          const res = await deleteMaterialAction({ id: deleteTarget.id, reason: reason || undefined });
+          if (!res.ok) {
+            toast.error(res.error.message);
+            return false;
+          }
+          toast.success("Data bahan berhasil dihapus.");
+          router.refresh();
+          return true;
+        }}
+      />
     </div>
   );
 }
 
 // --- 3. SUPPLIER & PELANGGAN & KATEGORI QC ---
-export function SupplierView({ initialItems, total }: { initialItems: SupplierDTO[]; total: number }) {
-  const [name, setName] = useState(""); const [contact, setContact] = useState(""); const [address, setAddress] = useState("");
+export function SupplierView({
+  initialItems,
+  total,
+  canDelete = false,
+}: {
+  initialItems: SupplierDTO[];
+  total: number;
+  canDelete?: boolean;
+}) {
+  const router = useRouter();
+  const [name, setName] = useState("");
+  const [contact, setContact] = useState("");
+  const [address, setAddress] = useState("");
+  const [deleteTarget, setDeleteTarget] = useState<SupplierDTO | null>(null);
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     const res = await createSupplierAction({ name, contact, address });
     if (!res.ok) return toast.error(res.error.message);
     toast.success("Supplier ditambahkan."); setName(""); setContact(""); setAddress("");
+    router.refresh();
   }
+
   const cols: ColumnDef<SupplierDTO>[] = [
     { accessorKey: "name", header: "Nama Supplier" },
     { accessorKey: "contact", header: "Kontak" },
     { accessorKey: "address", header: "Alamat" },
+    ...(canDelete
+      ? [{
+          id: "actions",
+          header: "Aksi",
+          cell: ({ row }: { row: { original: SupplierDTO } }) => (
+            <Button
+              size="sm"
+              variant="outline"
+              className="border-[#BB6D70] text-[#BB6D70] hover:bg-[#F4DFDF]"
+              onClick={() => setDeleteTarget(row.original)}
+            >
+              <Trash2 className="mr-1 h-3.5 w-3.5" /> Hapus
+            </Button>
+          ),
+        }]
+      : []),
   ];
+
   return (
     <div className="space-y-6">
       <Card className="border-[#E5E7EB] shadow-none">
@@ -246,24 +626,77 @@ export function SupplierView({ initialItems, total }: { initialItems: SupplierDT
         </CardContent>
       </Card>
       <DataTable columns={cols} data={initialItems} total={total} page={1} pageSize={50} />
+      <ReasonActionDialog
+        open={Boolean(deleteTarget)}
+        title={`Hapus Supplier ${deleteTarget?.name ?? ""}?`}
+        description="Data supplier ini akan dihapus permanen jika belum pernah digunakan pada dokumen penerimaan bahan."
+        confirmLabel="Hapus Permanen"
+        requireReason={false}
+        reasonLabel="Alasan Penghapusan"
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={async (reason) => {
+          if (!deleteTarget) return false;
+          const res = await deleteSupplierAction({ id: deleteTarget.id, reason: reason || undefined });
+          if (!res.ok) {
+            toast.error(res.error.message);
+            return false;
+          }
+          toast.success("Supplier berhasil dihapus.");
+          router.refresh();
+          return true;
+        }}
+      />
     </div>
   );
 }
 
-export function CustomerView({ initialItems, total }: { initialItems: CustomerDTO[]; total: number }) {
-  const [name, setName] = useState(""); const [contact, setContact] = useState(""); const [address, setAddress] = useState(""); const [creditLimit, setCreditLimit] = useState("10000000");
+export function CustomerView({
+  initialItems,
+  total,
+  canDelete = false,
+}: {
+  initialItems: CustomerDTO[];
+  total: number;
+  canDelete?: boolean;
+}) {
+  const router = useRouter();
+  const [name, setName] = useState("");
+  const [contact, setContact] = useState("");
+  const [address, setAddress] = useState("");
+  const [creditLimit, setCreditLimit] = useState("10000000");
+  const [deleteTarget, setDeleteTarget] = useState<CustomerDTO | null>(null);
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     const res = await createCustomerAction({ name, contact, address, creditLimit: Number(creditLimit) });
     if (!res.ok) return toast.error(res.error.message);
     toast.success("Pelanggan ditambahkan."); setName(""); setContact(""); setAddress("");
+    router.refresh();
   }
+
   const cols: ColumnDef<CustomerDTO>[] = [
     { accessorKey: "name", header: "Nama Pelanggan" },
     { accessorKey: "contact", header: "Kontak" },
     { accessorKey: "address", header: "Alamat" },
     { accessorKey: "creditLimit", header: "Batas Piutang", cell: ({ row }) => formatRupiah(row.original.creditLimit ?? 0) },
+    ...(canDelete
+      ? [{
+          id: "actions",
+          header: "Aksi",
+          cell: ({ row }: { row: { original: CustomerDTO } }) => (
+            <Button
+              size="sm"
+              variant="outline"
+              className="border-[#BB6D70] text-[#BB6D70] hover:bg-[#F4DFDF]"
+              onClick={() => setDeleteTarget(row.original)}
+            >
+              <Trash2 className="mr-1 h-3.5 w-3.5" /> Hapus
+            </Button>
+          ),
+        }]
+      : []),
   ];
+
   return (
     <div className="space-y-6">
       <Card className="border-[#E5E7EB] shadow-none">
@@ -279,22 +712,70 @@ export function CustomerView({ initialItems, total }: { initialItems: CustomerDT
         </CardContent>
       </Card>
       <DataTable columns={cols} data={initialItems} total={total} page={1} pageSize={50} />
+      <ReasonActionDialog
+        open={Boolean(deleteTarget)}
+        title={`Hapus Pelanggan ${deleteTarget?.name ?? ""}?`}
+        description="Data pelanggan akan dihapus permanen jika belum tercatat pada faktur penjualan."
+        confirmLabel="Hapus Permanen"
+        requireReason={false}
+        reasonLabel="Alasan Penghapusan"
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={async (reason) => {
+          if (!deleteTarget) return false;
+          const res = await deleteCustomerAction({ id: deleteTarget.id, reason: reason || undefined });
+          if (!res.ok) {
+            toast.error(res.error.message);
+            return false;
+          }
+          toast.success("Pelanggan berhasil dihapus.");
+          router.refresh();
+          return true;
+        }}
+      />
     </div>
   );
 }
 
-export function QcDefectView({ items }: { items: QcDefectCategoryDTO[] }) {
+export function QcDefectView({
+  items,
+  canDelete = false,
+}: {
+  items: QcDefectCategoryDTO[];
+  canDelete?: boolean;
+}) {
+  const router = useRouter();
   const [name, setName] = useState("");
+  const [deleteTarget, setDeleteTarget] = useState<QcDefectCategoryDTO | null>(null);
+
   async function handleAdd(e: React.FormEvent) {
     e.preventDefault();
     const res = await createQcDefectAction(name);
     if (!res.ok) return toast.error(res.error.message);
     toast.success("Kategori cacat QC ditambahkan."); setName("");
+    router.refresh();
   }
+
   const cols: ColumnDef<QcDefectCategoryDTO>[] = [
     { accessorKey: "name", header: "Nama Kategori Cacat QC" },
     { accessorKey: "isActive", header: "Status", cell: ({ row }) => row.original.isActive ? "Aktif" : "Nonaktif" },
+    ...(canDelete
+      ? [{
+          id: "actions",
+          header: "Aksi",
+          cell: ({ row }: { row: { original: QcDefectCategoryDTO } }) => (
+            <Button
+              size="sm"
+              variant="outline"
+              className="border-[#BB6D70] text-[#BB6D70] hover:bg-[#F4DFDF]"
+              onClick={() => setDeleteTarget(row.original)}
+            >
+              <Trash2 className="mr-1 h-3.5 w-3.5" /> Hapus
+            </Button>
+          ),
+        }]
+      : []),
   ];
+
   return (
     <div className="space-y-6">
       <Card className="border-[#E5E7EB] shadow-none">
@@ -307,6 +788,26 @@ export function QcDefectView({ items }: { items: QcDefectCategoryDTO[] }) {
         </CardContent>
       </Card>
       <DataTable columns={cols} data={items} total={items.length} page={1} pageSize={50} />
+      <ReasonActionDialog
+        open={Boolean(deleteTarget)}
+        title={`Hapus Kategori "${deleteTarget?.name ?? ""}"?`}
+        description="Kategori cacat QC akan dihapus permanen jika belum pernah digunakan pada dokumen QC."
+        confirmLabel="Hapus Permanen"
+        requireReason={false}
+        reasonLabel="Alasan Penghapusan"
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={async (reason) => {
+          if (!deleteTarget) return false;
+          const res = await deleteQcDefectAction({ id: deleteTarget.id, reason: reason || undefined });
+          if (!res.ok) {
+            toast.error(res.error.message);
+            return false;
+          }
+          toast.success("Kategori cacat QC berhasil dihapus.");
+          router.refresh();
+          return true;
+        }}
+      />
     </div>
   );
 }
@@ -316,13 +817,18 @@ export function OpeningBalanceView({
   products,
   materials,
   balances,
+  movements,
   materialsOnly = false,
+  canCancel = false,
 }: {
   products: ProductMasterDTO[];
   materials: MaterialMasterDTO[];
   balances: StockBalanceDTO[];
+  movements?: InventoryMovementDTO[];
   materialsOnly?: boolean;
+  canCancel?: boolean;
 }) {
+  const router = useRouter();
   const getMaterialLocation = (mat?: MaterialMasterDTO) =>
     mat?.materialType === "BAHAN_PELENGKAP"
       ? "GUDANG_BAHAN_PELENGKAP"
@@ -336,6 +842,7 @@ export function OpeningBalanceView({
   const [qty, setQty] = useState("100");
   const [notes, setNotes] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [cancelTarget, setCancelTarget] = useState<InventoryMovementDTO | null>(null);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -356,6 +863,7 @@ export function OpeningBalanceView({
         : "Dokumen Saldo Awal berstatus Posted dan Inventory Movement tercatat."
     );
     setNotes("");
+    router.refresh();
   }
 
   const cols: ColumnDef<StockBalanceDTO>[] = [
@@ -365,6 +873,73 @@ export function OpeningBalanceView({
     { accessorKey: "physicalQty", header: "Stok Fisik" },
     { accessorKey: "availableQty", header: "Stok Tersedia" },
     { accessorKey: "unit", header: "Satuan" },
+  ];
+
+  const allMovements = movements ?? [];
+  const reversedKeys = new Set(
+    allMovements
+      .filter((m) => m.refType === "REVERSAL")
+      .map((m) => `${m.refNumber}|${m.itemId}|${m.locationCode}`)
+  );
+  const openingRows = allMovements.filter(
+    (m) =>
+      m.refType === "OPENING_BALANCE" &&
+      (!materialsOnly ||
+        (m.itemType === "MATERIAL" &&
+          (m.locationCode === "GUDANG_BAHAN_BAKU" ||
+            m.locationCode === "GUDANG_BAHAN_PELENGKAP")))
+  );
+
+  const histCols: ColumnDef<InventoryMovementDTO>[] = [
+    { accessorKey: "movementDate", header: "Waktu", cell: ({ row }) => formatTanggalWaktu(row.original.movementDate) },
+    { accessorKey: "refNumber", header: "No. Referensi" },
+    { accessorKey: "itemCode", header: "Kode" },
+    { accessorKey: "itemName", header: "Item" },
+    { accessorKey: "locationCode", header: "Lokasi" },
+    {
+      accessorKey: "qty",
+      header: "Qty",
+      cell: ({ row }) => (
+        <span className="font-semibold">
+          {row.original.direction === "IN" ? `+${row.original.qty}` : `-${row.original.qty}`}
+        </span>
+      ),
+    },
+    {
+      id: "status",
+      header: "Status",
+      cell: ({ row }) => {
+        const key = `${row.original.refNumber}|${row.original.itemId}|${row.original.locationCode}`;
+        const reversed = reversedKeys.has(key);
+        return (
+          <Badge className={reversed ? "bg-[#F4DFDF] text-[#BB6D70] border-none" : "bg-[#DDEBE3] text-[#638773] border-none"}>
+            {reversed ? "Dibatalkan" : "Posted"}
+          </Badge>
+        );
+      },
+    },
+    ...(canCancel
+      ? [{
+          id: "actions",
+          header: "Aksi",
+          cell: ({ row }: { row: { original: InventoryMovementDTO } }) => {
+            const key = `${row.original.refNumber}|${row.original.itemId}|${row.original.locationCode}`;
+            if (reversedKeys.has(key)) {
+              return <span className="text-xs text-[#9CA3AF]">Sudah Dibatalkan</span>;
+            }
+            return (
+              <Button
+                size="sm"
+                variant="outline"
+                className="border-[#BB6D70] text-[#BB6D70] hover:bg-[#F4DFDF]"
+                onClick={() => setCancelTarget(row.original)}
+              >
+                <Ban className="mr-1 h-3.5 w-3.5" /> Batalkan
+              </Button>
+            );
+          },
+        }]
+      : []),
   ];
 
   return (
@@ -452,23 +1027,62 @@ export function OpeningBalanceView({
           </form>
         </CardContent>
       </Card>
-      <DataTable columns={cols} data={balances} total={balances.length} page={1} pageSize={50} />
+
+      <div className="space-y-2">
+        <h2 className="text-sm font-semibold text-[#1F2937]">Saldo Stok Saat Ini</h2>
+        <DataTable columns={cols} data={balances} total={balances.length} page={1} pageSize={50} />
+      </div>
+
+      {movements && (
+        <div className="space-y-2">
+          <h2 className="text-sm font-semibold text-[#1F2937]">
+            {materialsOnly ? "Riwayat Input Stok Bahan" : "Riwayat Dokumen Saldo Awal"}
+          </h2>
+          <DataTable columns={histCols} data={openingRows} total={openingRows.length} page={1} pageSize={30} />
+        </div>
+      )}
+
+      <ReasonActionDialog
+        open={Boolean(cancelTarget)}
+        title={`Batalkan ${cancelTarget?.refNumber ?? ""}?`}
+        description={`Mutasi ${cancelTarget?.itemCode ?? ""} - ${cancelTarget?.itemName ?? ""} (${cancelTarget?.qty ?? 0}) di ${cancelTarget?.locationCode ?? ""} akan dibalikkan.`}
+        noteHint="Sistem akan membuat mutasi REVERSAL dan menolak pembatalan jika stok saat ini tidak mencukupi."
+        confirmLabel="Batalkan Mutasi"
+        requireReason={true}
+        reasonLabel="Alasan Pembatalan"
+        onClose={() => setCancelTarget(null)}
+        onConfirm={async (reason) => {
+          if (!cancelTarget) return false;
+          const res = await cancelOpeningBalanceAction({ id: cancelTarget.id, reason });
+          if (!res.ok) {
+            toast.error(res.error.message);
+            return false;
+          }
+          toast.success("Input saldo awal berhasil dibatalkan & stok disesuaikan.");
+          router.refresh();
+          return true;
+        }}
+      />
     </div>
   );
 }
 
 // --- 5. PENERIMAAN BAHAN ---
-export function MaterialReceiptView({ receipts, suppliers, materials, canPost }: {
-  receipts: MaterialReceiptDTO[]; suppliers: SupplierDTO[]; materials: MaterialMasterDTO[]; canPost: boolean;
+export function MaterialReceiptView({
+  receipts,
+  suppliers,
+  materials,
+  canPost,
+  canCancel = false,
+}: {
+  receipts: MaterialReceiptDTO[];
+  suppliers: SupplierDTO[];
+  materials: MaterialMasterDTO[];
+  canPost: boolean;
+  canCancel?: boolean;
 }) {
-  const today = new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Asia/Jakarta",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(new Date());
-
-  const [receiptDate, setReceiptDate] = useState(today);
+  const router = useRouter();
+  const [receiptDate, setReceiptDate] = useState(getJakartaToday());
   const [supplierId, setSupplierId] = useState(suppliers[0]?.id ?? "");
   const [materialId, setMaterialId] = useState(materials[0]?.id ?? "");
   const [qty, setQty] = useState("100");
@@ -476,6 +1090,7 @@ export function MaterialReceiptView({ receipts, suppliers, materials, canPost }:
   const [externalDocNumber, setExternalDocNumber] = useState("");
   const [notes, setNotes] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [cancelTarget, setCancelTarget] = useState<MaterialReceiptDTO | null>(null);
 
   async function handlePost(e: React.FormEvent) {
     e.preventDefault();
@@ -495,6 +1110,7 @@ export function MaterialReceiptView({ receipts, suppliers, materials, canPost }:
     toast.success("Penerimaan bahan berhasil Posted & stok bertambah.");
     setExternalDocNumber("");
     setNotes("");
+    router.refresh();
   }
 
   const cols: ColumnDef<MaterialReceiptDTO>[] = [
@@ -505,6 +1121,25 @@ export function MaterialReceiptView({ receipts, suppliers, materials, canPost }:
     { accessorKey: "qty", header: "Qty", cell: ({ row }) => `${row.original.qty} ${row.original.unit}` },
     { accessorKey: "totalAmount", header: "Total Beli", cell: ({ row }) => formatRupiah(row.original.totalAmount) },
     { accessorKey: "status", header: "Status", cell: ({ row }) => <StatusBadge status={row.original.status} /> },
+    ...(canCancel
+      ? [{
+          id: "actions",
+          header: "Aksi",
+          cell: ({ row }: { row: { original: MaterialReceiptDTO } }) =>
+            row.original.status === "CANCELLED" ? (
+              <span className="text-xs text-[#9CA3AF]">Dibatalkan</span>
+            ) : (
+              <Button
+                size="sm"
+                variant="outline"
+                className="border-[#BB6D70] text-[#BB6D70] hover:bg-[#F4DFDF]"
+                onClick={() => setCancelTarget(row.original)}
+              >
+                <Ban className="mr-1 h-3.5 w-3.5" /> Batalkan
+              </Button>
+            ),
+        }]
+      : []),
   ];
 
   return (
@@ -541,91 +1176,324 @@ export function MaterialReceiptView({ receipts, suppliers, materials, canPost }:
         </Card>
       )}
       <DataTable columns={cols} data={receipts} total={receipts.length} page={1} pageSize={20} />
+      <ReasonActionDialog
+        open={Boolean(cancelTarget)}
+        title={`Batalkan Penerimaan ${cancelTarget?.receiptNumber ?? ""}?`}
+        description={`${cancelTarget?.materialName ?? ""} (${cancelTarget?.qty ?? 0} ${cancelTarget?.unit ?? ""}) senilai ${formatRupiah(cancelTarget?.totalAmount ?? 0)}.`}
+        noteHint="Stok bahan akan dikurangi kembali melalui mutasi REVERSAL dan nominal tidak lagi dihitung di laporan profit. Ditolak jika stok bahan tidak cukup."
+        confirmLabel="Batalkan Penerimaan"
+        requireReason={true}
+        reasonLabel="Alasan Pembatalan"
+        onClose={() => setCancelTarget(null)}
+        onConfirm={async (reason) => {
+          if (!cancelTarget) return false;
+          const res = await cancelMaterialReceiptAction({ id: cancelTarget.id, reason });
+          if (!res.ok) {
+            toast.error(res.error.message);
+            return false;
+          }
+          toast.success("Penerimaan bahan berhasil dibatalkan.");
+          router.refresh();
+          return true;
+        }}
+      />
     </div>
   );
 }
 
 // --- 6. PRODUKSI & PENGELUARAN BAHAN ---
-export function ProductionView({ productions, products, materials }: {
-  productions: ProductionOrderDTO[]; products: ProductMasterDTO[]; materials: MaterialMasterDTO[];
+export function ProductionView({
+  productions,
+  products,
+  materials,
+  canCancel = false,
+}: {
+  productions: ProductionOrderDTO[];
+  products: ProductMasterDTO[];
+  materials: MaterialMasterDTO[];
+  canCancel?: boolean;
 }) {
-  const [productionDate, setProductionDate] = useState("2026-11-21");
-  const [batchCode, setBatchCode] = useState("BATCH-2611-C");
-  const [productId, setProductId] = useState(products[0]?.id ?? "");
-  const [targetQty, setTargetQty] = useState("150");
-  const [actualQty, setActualQty] = useState("150");
-  const [materialId, setMaterialId] = useState(materials[0]?.id ?? "");
-  const [materialQtyUsed, setMaterialQtyUsed] = useState("40");
+  const router = useRouter();
+  const activeProducts = products.filter((p) => p.isActive);
+  const activeMaterials = materials.filter((m) => m.isActive);
+
+  const [productionDate, setProductionDate] = useState(getJakartaToday());
+  const [batchCode, setBatchCode] = useState("");
+  const [productId, setProductId] = useState(activeProducts[0]?.id ?? products[0]?.id ?? "");
+  const [targetQty, setTargetQty] = useState("");
+  const [actualQty, setActualQty] = useState("");
+  const [notes, setNotes] = useState("");
+  const [materialRows, setMaterialRows] = useState<Array<{ materialId: string; qtyUsed: string }>>([
+    { materialId: activeMaterials[0]?.id ?? "", qtyUsed: "" },
+  ]);
+  const [submitting, setSubmitting] = useState(false);
+  const [cancelTarget, setCancelTarget] = useState<ProductionOrderDTO | null>(null);
+
+  function addMaterialRow() {
+    const usedIds = new Set(materialRows.map((r) => r.materialId));
+    const nextMat = activeMaterials.find((m) => !usedIds.has(m.id));
+    if (!nextMat) {
+      toast.error("Semua jenis bahan aktif sudah ditambahkan.");
+      return;
+    }
+    setMaterialRows((prev) => [...prev, { materialId: nextMat.id, qtyUsed: "" }]);
+  }
+
+  function removeMaterialRow(index: number) {
+    setMaterialRows((prev) => (prev.length <= 1 ? prev : prev.filter((_, i) => i !== index)));
+  }
+
+  function updateMaterialRow(index: number, patch: Partial<{ materialId: string; qtyUsed: string }>) {
+    setMaterialRows((prev) => prev.map((r, i) => (i === index ? { ...r, ...patch } : r)));
+  }
 
   async function handlePost(e: React.FormEvent) {
     e.preventDefault();
+    if (!productId) return toast.error("Pilih produk jadi terlebih dahulu.");
+
+    const seen = new Set<string>();
+    const payloadMaterials: Array<{ materialId: string; qtyUsed: number }> = [];
+    for (const row of materialRows) {
+      if (!row.materialId) return toast.error("Pilih bahan pada semua baris.");
+      if (seen.has(row.materialId)) {
+        return toast.error("Ada bahan yang dipilih lebih dari sekali. Gabungkan jumlahnya di satu baris.");
+      }
+      const q = Number(row.qtyUsed);
+      if (!Number.isInteger(q) || q < 1) {
+        return toast.error("Jumlah setiap bahan harus bilangan bulat minimal 1.");
+      }
+      seen.add(row.materialId);
+      payloadMaterials.push({ materialId: row.materialId, qtyUsed: q });
+    }
+
+    setSubmitting(true);
     const res = await postProductionAction({
-      productionDate, batchCode, productId,
-      targetQty: Number(targetQty), actualQty: Number(actualQty),
-      materialId, materialQtyUsed: Number(materialQtyUsed),
+      productionDate,
+      batchCode,
+      productId,
+      targetQty: Number(targetQty),
+      actualQty: Number(actualQty),
+      materials: payloadMaterials,
+      notes: notes.trim() || undefined,
     });
+    setSubmitting(false);
     if (!res.ok) return toast.error(res.error.message);
-    toast.success("Produksi diposting, bahan baku berkurang, dan siap untuk tahap QC.");
+    toast.success("Produksi diposting, seluruh stok bahan berkurang, dan siap untuk tahap QC.");
+    setBatchCode("");
+    setTargetQty("");
+    setActualQty("");
+    setNotes("");
+    setMaterialRows([{ materialId: activeMaterials[0]?.id ?? "", qtyUsed: "" }]);
+    router.refresh();
   }
 
   const cols: ColumnDef<ProductionOrderDTO>[] = [
     { accessorKey: "productionNumber", header: "No. Produksi" },
+    { accessorKey: "productionDate", header: "Tanggal", cell: ({ row }) => formatTanggal(row.original.productionDate) },
     { accessorKey: "batchCode", header: "Batch" },
     { accessorKey: "productName", header: "Produk Jadi" },
+    {
+      id: "materialsUsed",
+      header: "Bahan Terpakai",
+      cell: ({ row }) => {
+        const list = row.original.materialsUsed ?? [];
+        if (list.length === 0) return "-";
+        return (
+          <div className="space-y-0.5 text-xs">
+            {list.map((m, idx) => (
+              <div key={`${m.materialId}-${idx}`}>
+                {m.materialName}: <span className="font-semibold">{m.qtyUsed} {m.unit}</span>
+              </div>
+            ))}
+          </div>
+        );
+      },
+    },
     { accessorKey: "actualQty", header: "Hasil Produksi", cell: ({ row }) => `${row.original.actualQty} ${row.original.unit}` },
     {
-      accessorKey: "qcCompleted",
-      header: "Status QC",
-      cell: ({ row }) => (
-        <Badge className={row.original.qcCompleted ? "bg-[#DDEBE3] text-[#638773] border-none" : "bg-[#F5E7D4] text-[#C28B50] border-none"}>
-          {row.original.qcCompleted ? "Sudah QC" : "Menunggu QC"}
-        </Badge>
-      ),
+      id: "status",
+      header: "Status",
+      cell: ({ row }) =>
+        row.original.status === "CANCELLED" ? (
+          <Badge className="bg-[#F4DFDF] text-[#BB6D70] border-none">Dibatalkan</Badge>
+        ) : (
+          <Badge className={row.original.qcCompleted ? "bg-[#DDEBE3] text-[#638773] border-none" : "bg-[#F5E7D4] text-[#C28B50] border-none"}>
+            {row.original.qcCompleted ? "Sudah QC" : "Menunggu QC"}
+          </Badge>
+        ),
     },
+    ...(canCancel
+      ? [{
+          id: "actions",
+          header: "Aksi",
+          cell: ({ row }: { row: { original: ProductionOrderDTO } }) => {
+            if (row.original.status === "CANCELLED") {
+              return <span className="text-xs text-[#9CA3AF]">Dibatalkan</span>;
+            }
+            if (row.original.qcCompleted) {
+              return (
+                <span className="text-xs text-[#6B7280]" title="Batalkan dokumen QC terlebih dahulu melalui akun Boss">
+                  Terkunci (Sudah QC)
+                </span>
+              );
+            }
+            return (
+              <Button
+                size="sm"
+                variant="outline"
+                className="border-[#BB6D70] text-[#BB6D70] hover:bg-[#F4DFDF]"
+                onClick={() => setCancelTarget(row.original)}
+              >
+                <Ban className="mr-1 h-3.5 w-3.5" /> Batalkan
+              </Button>
+            );
+          },
+        }]
+      : []),
   ];
 
   return (
     <div className="space-y-6">
       <Card className="border-[#E5E7EB] shadow-none">
-        <CardHeader><CardTitle className="text-base">Catat Pengeluaran Bahan & Hasil Produksi</CardTitle></CardHeader>
+        <CardHeader><CardTitle className="text-base">Catat Pengeluaran Bahan &amp; Hasil Produksi</CardTitle></CardHeader>
         <CardContent>
-          <form onSubmit={handlePost} className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <div><Label>Tanggal Produksi</Label><Input type="date" value={productionDate} onChange={(e) => setProductionDate(e.target.value)} required /></div>
-            <div><Label>Kode Batch</Label><Input value={batchCode} onChange={(e) => setBatchCode(e.target.value)} required /></div>
-            <div>
-              <Label>Produk Jadi</Label>
-              <select value={productId} onChange={(e) => setProductId(e.target.value)} className="w-full h-9 rounded-md border border-[#E5E7EB] bg-white px-3 text-sm">
-                {products.map((p) => <option key={p.id} value={p.id}>{p.code} — {p.name}</option>)}
-              </select>
+          <form onSubmit={handlePost} className="space-y-5">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div><Label>Tanggal Produksi</Label><Input type="date" value={productionDate} onChange={(e) => setProductionDate(e.target.value)} required /></div>
+              <div><Label>Kode Batch</Label><Input value={batchCode} onChange={(e) => setBatchCode(e.target.value)} placeholder="BATCH-2612-A" required /></div>
+              <div>
+                <Label>Produk Jadi</Label>
+                <select value={productId} onChange={(e) => setProductId(e.target.value)} className="w-full h-9 rounded-md border border-[#E5E7EB] bg-white px-3 text-sm">
+                  {(activeProducts.length > 0 ? activeProducts : products).map((p) => (
+                    <option key={p.id} value={p.id}>{p.code} {"\u2014"} {p.name}</option>
+                  ))}
+                </select>
+              </div>
+              <div><Label>Target Produksi</Label><Input type="number" value={targetQty} onChange={(e) => setTargetQty(e.target.value)} min={1} placeholder="100" required /></div>
+              <div><Label>Hasil Aktual</Label><Input type="number" value={actualQty} onChange={(e) => setActualQty(e.target.value)} min={1} placeholder="100" required /></div>
+              <div><Label>Catatan (Opsional)</Label><Input value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Keterangan batch" /></div>
             </div>
-            <div><Label>Target Produksi</Label><Input type="number" value={targetQty} onChange={(e) => setTargetQty(e.target.value)} min={1} required /></div>
-            <div><Label>Hasil Aktual</Label><Input type="number" value={actualQty} onChange={(e) => setActualQty(e.target.value)} min={1} required /></div>
-            <div>
-              <Label>Bahan Terpakai</Label>
-              <select value={materialId} onChange={(e) => setMaterialId(e.target.value)} className="w-full h-9 rounded-md border border-[#E5E7EB] bg-white px-3 text-sm">
-                {materials.map((m) => <option key={m.id} value={m.id}>{m.code} — {m.name} ({m.unit})</option>)}
-              </select>
+
+            <div className="space-y-3 rounded-lg border border-[#E5E7EB] bg-[#F9FAFB] p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 className="text-sm font-semibold text-[#1F2937]">Daftar Bahan Terpakai</h3>
+                  <p className="text-xs text-[#6B7280]">Tambahkan semua bahan baku atau pelengkap yang dipakai pada batch ini.</p>
+                </div>
+                <Button type="button" variant="outline" size="sm" onClick={addMaterialRow} disabled={activeMaterials.length === 0}>
+                  <Plus className="mr-1.5 h-4 w-4" /> Tambah Bahan
+                </Button>
+              </div>
+
+              {activeMaterials.length === 0 ? (
+                <p className="text-xs text-[#BB6D70]">Belum ada bahan aktif di master bahan.</p>
+              ) : (
+                <div className="space-y-2">
+                  {materialRows.map((row, idx) => {
+                    const selectedMat = activeMaterials.find((m) => m.id === row.materialId);
+                    return (
+                      <div key={idx} className="grid grid-cols-1 md:grid-cols-12 gap-2 items-end rounded-md bg-white p-2.5 border border-[#E5E7EB]">
+                        <div className="md:col-span-7">
+                          <Label className="text-xs">Bahan #{idx + 1}</Label>
+                          <select
+                            value={row.materialId}
+                            onChange={(e) => updateMaterialRow(idx, { materialId: e.target.value })}
+                            className="w-full h-9 rounded-md border border-[#E5E7EB] bg-white px-3 text-sm"
+                          >
+                            {activeMaterials.map((m) => (
+                              <option key={m.id} value={m.id}>{m.code} {"\u2014"} {m.name} ({m.unit})</option>
+                            ))}
+                          </select>
+                        </div>
+                        <div className="md:col-span-4">
+                          <Label className="text-xs">Qty Terpakai {selectedMat ? `(${selectedMat.unit})` : ""}</Label>
+                          <Input
+                            type="number"
+                            value={row.qtyUsed}
+                            onChange={(e) => updateMaterialRow(idx, { qtyUsed: e.target.value })}
+                            min={1}
+                            placeholder="Jumlah"
+                            required
+                          />
+                        </div>
+                        <div className="md:col-span-1 flex justify-end">
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="icon"
+                            onClick={() => removeMaterialRow(idx)}
+                            disabled={materialRows.length <= 1}
+                            title="Hapus baris bahan"
+                            className="h-9 w-9 text-[#BB6D70] hover:text-[#BB6D70]"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
             </div>
-            <div><Label>Jumlah Bahan Terpakai</Label><Input type="number" value={materialQtyUsed} onChange={(e) => setMaterialQtyUsed(e.target.value)} min={1} required /></div>
-            <div className="md:col-span-2 flex items-end justify-end"><Button type="submit" className="bg-[#638773] hover:bg-[#527361]">Posting Produksi</Button></div>
+
+            <div className="flex justify-end">
+              <Button type="submit" disabled={submitting || activeMaterials.length === 0} className="bg-[#638773] hover:bg-[#527361]">
+                {submitting ? "Memproses..." : "Posting Produksi"}
+              </Button>
+            </div>
           </form>
         </CardContent>
       </Card>
       <DataTable columns={cols} data={productions} total={productions.length} page={1} pageSize={20} />
+      <ReasonActionDialog
+        open={Boolean(cancelTarget)}
+        title={`Batalkan Produksi ${cancelTarget?.productionNumber ?? ""}?`}
+        description={`Batch ${cancelTarget?.batchCode ?? ""} - ${cancelTarget?.productName ?? ""} (${cancelTarget?.actualQty ?? 0} ${cancelTarget?.unit ?? ""}).`}
+        noteHint="Seluruh bahan yang tercatat dipakai pada batch ini akan dikembalikan ke gudang asal melalui mutasi REVERSAL."
+        confirmLabel="Batalkan Produksi"
+        requireReason={true}
+        reasonLabel="Alasan Pembatalan"
+        onClose={() => setCancelTarget(null)}
+        onConfirm={async (reason) => {
+          if (!cancelTarget) return false;
+          const res = await cancelProductionAction({ id: cancelTarget.id, reason });
+          if (!res.ok) {
+            toast.error(res.error.message);
+            return false;
+          }
+          toast.success("Dokumen produksi dibatalkan & seluruh bahan dikembalikan ke gudang.");
+          router.refresh();
+          return true;
+        }}
+      />
     </div>
   );
 }
 
 // --- 7. QUALITY CONTROL ---
-export function QcInspectionView({ inspections, pendingProductions, defectCategories, canApprove }: {
-  inspections: QcInspectionDTO[]; pendingProductions: ProductionOrderDTO[]; defectCategories: QcDefectCategoryDTO[]; canApprove: boolean;
+export function QcInspectionView({
+  inspections,
+  pendingProductions,
+  defectCategories,
+  canApprove,
+  canCancel = false,
+}: {
+  inspections: QcInspectionDTO[];
+  pendingProductions: ProductionOrderDTO[];
+  defectCategories: QcDefectCategoryDTO[];
+  canApprove: boolean;
+  canCancel?: boolean;
 }) {
-  const [inspectionDate, setInspectionDate] = useState("2026-11-21");
-  const [productionId, setProductionId] = useState(pendingProductions[0]?.id ?? "");
-  const [inspectedQty, setInspectedQty] = useState(String(pendingProductions[0]?.actualQty ?? 200));
-  const [okQty, setOkQty] = useState("190");
-  const [ngQty, setNgQty] = useState("10");
+  const router = useRouter();
+  const activePending = pendingProductions.filter((p) => p.status !== "CANCELLED");
+
+  const [inspectionDate, setInspectionDate] = useState(getJakartaToday());
+  const [productionId, setProductionId] = useState(activePending[0]?.id ?? "");
+  const [inspectedQty, setInspectedQty] = useState(String(activePending[0]?.actualQty ?? 0));
+  const [okQty, setOkQty] = useState(String(activePending[0]?.actualQty ?? 0));
+  const [ngQty, setNgQty] = useState("0");
   const [defectCategoryId, setDefectCategoryId] = useState(defectCategories[0]?.id ?? "");
+  const [cancelTarget, setCancelTarget] = useState<QcInspectionDTO | null>(null);
 
   async function handleApprove(e: React.FormEvent) {
     e.preventDefault();
@@ -638,6 +1506,7 @@ export function QcInspectionView({ inspections, pendingProductions, defectCatego
     });
     if (!res.ok) return toast.error(res.error.message);
     toast.success("QC disahkan! Barang OK masuk Gudang OK, barang NG terpisah ke Gudang NG.");
+    router.refresh();
   }
 
   const cols: ColumnDef<QcInspectionDTO>[] = [
@@ -648,6 +1517,34 @@ export function QcInspectionView({ inspections, pendingProductions, defectCatego
     { accessorKey: "okQty", header: "OK", cell: ({ row }) => <span className="font-semibold text-[#638773]">{row.original.okQty}</span> },
     { accessorKey: "ngQty", header: "NG", cell: ({ row }) => <span className="font-semibold text-[#BB6D70]">{row.original.ngQty}</span> },
     { accessorKey: "defectCategoryName", header: "Kategori Cacat", cell: ({ row }) => row.original.defectCategoryName ?? "-" },
+    {
+      id: "status",
+      header: "Status",
+      cell: ({ row }) => (
+        <Badge className={row.original.status === "CANCELLED" ? "bg-[#F4DFDF] text-[#BB6D70] border-none" : "bg-[#DDEBE3] text-[#638773] border-none"}>
+          {row.original.status === "CANCELLED" ? "Dibatalkan" : "Disahkan"}
+        </Badge>
+      ),
+    },
+    ...(canCancel
+      ? [{
+          id: "actions",
+          header: "Aksi",
+          cell: ({ row }: { row: { original: QcInspectionDTO } }) =>
+            row.original.status === "CANCELLED" ? (
+              <span className="text-xs text-[#9CA3AF]">Dibatalkan</span>
+            ) : (
+              <Button
+                size="sm"
+                variant="outline"
+                className="border-[#BB6D70] text-[#BB6D70] hover:bg-[#F4DFDF]"
+                onClick={() => setCancelTarget(row.original)}
+              >
+                <Ban className="mr-1 h-3.5 w-3.5" /> Batalkan
+              </Button>
+            ),
+        }]
+      : []),
   ];
 
   return (
@@ -656,16 +1553,29 @@ export function QcInspectionView({ inspections, pendingProductions, defectCatego
         <Card className="border-[#E5E7EB] shadow-none">
           <CardHeader><CardTitle className="text-base">Pengesahan Quality Control (Diperiksa = OK + NG)</CardTitle></CardHeader>
           <CardContent>
-            {pendingProductions.length === 0 ? (
+            {activePending.length === 0 ? (
               <p className="text-sm text-[#6B7280]">Seluruh batch produksi saat ini sudah selesai diperiksa QC.</p>
             ) : (
               <form onSubmit={handleApprove} className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div><Label>Tanggal QC</Label><Input type="date" value={inspectionDate} onChange={(e) => setInspectionDate(e.target.value)} required /></div>
                 <div className="md:col-span-2">
                   <Label>Batch Produksi Menunggu QC</Label>
-                  <select value={productionId} onChange={(e) => setProductionId(e.target.value)} className="w-full h-9 rounded-md border border-[#E5E7EB] bg-white px-3 text-sm">
-                    {pendingProductions.map((p) => (
-                      <option key={p.id} value={p.id}>{p.productionNumber} ({p.batchCode}) — {p.productName} [{p.actualQty} {p.unit}]</option>
+                  <select
+                    value={productionId}
+                    onChange={(e) => {
+                      const nextId = e.target.value;
+                      setProductionId(nextId);
+                      const prod = activePending.find((p) => p.id === nextId);
+                      if (prod) {
+                        setInspectedQty(String(prod.actualQty));
+                        setOkQty(String(prod.actualQty));
+                        setNgQty("0");
+                      }
+                    }}
+                    className="w-full h-9 rounded-md border border-[#E5E7EB] bg-white px-3 text-sm"
+                  >
+                    {activePending.map((p) => (
+                      <option key={p.id} value={p.id}>{p.productionNumber} ({p.batchCode}) {"\u2014"} {p.productName} [{p.actualQty} {p.unit}]</option>
                     ))}
                   </select>
                 </div>
@@ -687,25 +1597,60 @@ export function QcInspectionView({ inspections, pendingProductions, defectCatego
         </Card>
       )}
       <DataTable columns={cols} data={inspections} total={inspections.length} page={1} pageSize={20} />
+      <ReasonActionDialog
+        open={Boolean(cancelTarget)}
+        title={`Batalkan QC ${cancelTarget?.qcNumber ?? ""}?`}
+        description={`Batch ${cancelTarget?.batchCode ?? ""} - ${cancelTarget?.productName ?? ""} (OK: ${cancelTarget?.okQty ?? 0}, NG: ${cancelTarget?.ngQty ?? 0}).`}
+        noteHint="Stok Gudang Barang Jadi OK dan NG akan dikurangi kembali, dan batch produksi kembali ke status Menunggu QC. Ditolak jika sebagian barang OK sudah ditransfer atau terjual."
+        confirmLabel="Batalkan QC"
+        requireReason={true}
+        reasonLabel="Alasan Pembatalan"
+        onClose={() => setCancelTarget(null)}
+        onConfirm={async (reason) => {
+          if (!cancelTarget) return false;
+          const res = await cancelQcInspectionAction({ id: cancelTarget.id, reason });
+          if (!res.ok) {
+            toast.error(res.error.message);
+            return false;
+          }
+          toast.success("Dokumen QC dibatalkan & status produksi dibuka kembali.");
+          router.refresh();
+          return true;
+        }}
+      />
     </div>
   );
 }
 
 // --- 8. STOK & MUTASI + TRANSFER STOK ONLINE ---
-export function StockAndTransferView({ balances, movements, transfers, products, canTransfer }: {
-  balances: StockBalanceDTO[]; movements: InventoryMovementDTO[]; transfers: StockTransferDTO[];
-  products: ProductMasterDTO[]; canTransfer: boolean;
+export function StockAndTransferView({
+  balances,
+  movements,
+  transfers,
+  products,
+  canTransfer,
+  canCancelTransfer = false,
+}: {
+  balances: StockBalanceDTO[];
+  movements: InventoryMovementDTO[];
+  transfers: StockTransferDTO[];
+  products: ProductMasterDTO[];
+  canTransfer: boolean;
+  canCancelTransfer?: boolean;
 }) {
-  const [transferDate, setTransferDate] = useState("2026-11-21");
+  const router = useRouter();
+  const [transferDate, setTransferDate] = useState(getJakartaToday());
   const [toLocation, setToLocation] = useState<"STOK_ONLINE_A" | "STOK_ONLINE_B">("STOK_ONLINE_A");
   const [productId, setProductId] = useState(products[0]?.id ?? "");
   const [qty, setQty] = useState("25");
+  const [cancelTarget, setCancelTarget] = useState<StockTransferDTO | null>(null);
 
   async function handleTransfer(e: React.FormEvent) {
     e.preventDefault();
     const res = await postStockTransferAction({ transferDate, toLocation, productId, qty: Number(qty) });
     if (!res.ok) return toast.error(res.error.message);
     toast.success("Transfer stok ke kanal online berhasil secara atomik.");
+    router.refresh();
   }
 
   const balCols: ColumnDef<StockBalanceDTO>[] = [
@@ -728,9 +1673,57 @@ export function StockAndTransferView({ balances, movements, transfers, products,
     },
   ];
 
+  const transferCols: ColumnDef<StockTransferDTO>[] = [
+    { accessorKey: "transferNumber", header: "No. Transfer" },
+    { accessorKey: "transferDate", header: "Tanggal", cell: ({ row }) => formatTanggal(row.original.transferDate) },
+    { accessorKey: "productName", header: "Produk" },
+    { accessorKey: "fromLocation", header: "Asal" },
+    { accessorKey: "toLocation", header: "Tujuan" },
+    { accessorKey: "qty", header: "Qty", cell: ({ row }) => <span className="font-semibold">{row.original.qty}</span> },
+    {
+      id: "status",
+      header: "Status",
+      cell: ({ row }) => (
+        <Badge className={row.original.status === "CANCELLED" ? "bg-[#F4DFDF] text-[#BB6D70] border-none" : "bg-[#DDEBE3] text-[#638773] border-none"}>
+          {row.original.status === "CANCELLED" ? "Dibatalkan" : "Posted"}
+        </Badge>
+      ),
+    },
+    ...(canCancelTransfer
+      ? [{
+          id: "actions",
+          header: "Aksi",
+          cell: ({ row }: { row: { original: StockTransferDTO } }) =>
+            row.original.status === "CANCELLED" ? (
+              <span className="text-xs text-[#9CA3AF]">Dibatalkan</span>
+            ) : (
+              <Button
+                size="sm"
+                variant="outline"
+                className="border-[#BB6D70] text-[#BB6D70] hover:bg-[#F4DFDF]"
+                onClick={() => setCancelTarget(row.original)}
+              >
+                <Ban className="mr-1 h-3.5 w-3.5" /> Batalkan
+              </Button>
+            ),
+        }]
+      : []),
+  ];
+
   const movCols: ColumnDef<InventoryMovementDTO>[] = [
     { accessorKey: "movementDate", header: "Waktu", cell: ({ row }) => formatTanggalWaktu(row.original.movementDate) },
-    { accessorKey: "refNumber", header: "No. Referensi" },
+    {
+      accessorKey: "refNumber",
+      header: "No. Referensi",
+      cell: ({ row }) => (
+        <div className="flex items-center gap-1.5">
+          <span>{row.original.refNumber}</span>
+          {row.original.refType === "REVERSAL" && (
+            <Badge className="bg-[#F4DFDF] text-[#BB6D70] border-none text-[10px]">REVERSAL</Badge>
+          )}
+        </div>
+      ),
+    },
     { accessorKey: "itemName", header: "Item" },
     { accessorKey: "locationCode", header: "Lokasi" },
     {
@@ -763,7 +1756,7 @@ export function StockAndTransferView({ balances, movements, transfers, products,
               <div>
                 <Label>Produk</Label>
                 <select value={productId} onChange={(e) => setProductId(e.target.value)} className="w-full h-9 rounded-md border border-[#E5E7EB] bg-white px-3 text-sm">
-                  {products.map((p) => <option key={p.id} value={p.id}>{p.code} — {p.name} [{p.onlineChannel}]</option>)}
+                  {products.map((p) => <option key={p.id} value={p.id}>{p.code} {"\u2014"} {p.name} [{p.onlineChannel}]</option>)}
                 </select>
               </div>
               <div><Label>Jumlah Transfer</Label><Input type="number" value={qty} onChange={(e) => setQty(e.target.value)} min={1} required /></div>
@@ -776,22 +1769,70 @@ export function StockAndTransferView({ balances, movements, transfers, products,
         <h2 className="text-sm font-semibold text-[#1F2937]">Saldo Stok Per Lokasi</h2>
         <DataTable columns={balCols} data={balances} total={balances.length} page={1} pageSize={50} />
       </div>
+      {(transfers.length > 0 || canCancelTransfer) && (
+        <div className="space-y-2">
+          <h2 className="text-sm font-semibold text-[#1F2937]">Riwayat Transfer Stok Online</h2>
+          <DataTable columns={transferCols} data={transfers} total={transfers.length} page={1} pageSize={20} />
+        </div>
+      )}
       {transfers.length > 0 && (
         <div className="space-y-2">
           <h2 className="text-sm font-semibold text-[#1F2937]">Riwayat Inventory Movement (Kartu Stok)</h2>
           <DataTable columns={movCols} data={movements} total={movements.length} page={1} pageSize={20} />
         </div>
       )}
+
+      <ReasonActionDialog
+        open={Boolean(cancelTarget)}
+        title={`Batalkan Transfer ${cancelTarget?.transferNumber ?? ""}?`}
+        description={`${cancelTarget?.productName ?? ""} (${cancelTarget?.qty ?? 0}) dari ${cancelTarget?.fromLocation ?? ""} ke ${cancelTarget?.toLocation ?? ""}.`}
+        noteHint="Stok di kanal tujuan akan ditarik kembali ke gudang asal secara atomik melalui mutasi REVERSAL. Ditolak jika stok kanal tujuan sudah sebagian terjual."
+        confirmLabel="Batalkan Transfer"
+        requireReason={true}
+        reasonLabel="Alasan Pembatalan"
+        onClose={() => setCancelTarget(null)}
+        onConfirm={async (reason) => {
+          if (!cancelTarget) return false;
+          const res = await cancelStockTransferAction({ id: cancelTarget.id, reason });
+          if (!res.ok) {
+            toast.error(res.error.message);
+            return false;
+          }
+          toast.success("Transfer stok berhasil dibatalkan & stok dikembalikan ke asal.");
+          router.refresh();
+          return true;
+        }}
+      />
     </div>
   );
 }
 
 // --- 9. TRANSAKSI PENJUALAN (OFFLINE & ONLINE) ---
-export function SalesEntryAndListView({ channel, sales, products, customers, allowPriceOverride, showForm }: {
-  channel: SalesChannel; sales: SaleDTO[]; products: ProductMasterDTO[];
-  customers?: CustomerDTO[]; allowPriceOverride: boolean; showForm: boolean;
+export function SalesEntryAndListView({
+  channel,
+  sales,
+  products,
+  customers,
+  allowPriceOverride,
+  showForm,
+  canCancel = false,
+  canRequestCancel = false,
+  canApproveCancellation = false,
+  cancellationRequests,
+}: {
+  channel: SalesChannel;
+  sales: SaleDTO[];
+  products: ProductMasterDTO[];
+  customers?: CustomerDTO[];
+  allowPriceOverride: boolean;
+  showForm: boolean;
+  canCancel?: boolean;
+  canRequestCancel?: boolean;
+  canApproveCancellation?: boolean;
+  cancellationRequests?: CancellationRequestDTO[];
 }) {
-  const [saleDate, setSaleDate] = useState("2026-11-21");
+  const router = useRouter();
+  const [saleDate, setSaleDate] = useState(getJakartaToday());
   const [customerId, setCustomerId] = useState(customers?.[0]?.id ?? "");
   const [customerName, setCustomerName] = useState(customers?.[0]?.name ?? "");
   const [marketplaceOrderRef, setMarketplaceOrderRef] = useState("");
@@ -799,6 +1840,15 @@ export function SalesEntryAndListView({ channel, sales, products, customers, all
   const [qty, setQty] = useState("5");
   const [unitPrice, setUnitPrice] = useState(String(products[0]?.defaultPrice ?? 18000));
   const [initialPayment, setInitialPayment] = useState("0");
+  const [cancelTarget, setCancelTarget] = useState<SaleDTO | null>(null);
+  const [requestTarget, setRequestTarget] = useState<SaleDTO | null>(null);
+
+  const isMixedChannels = sales.some((s) => s.channel !== channel);
+  const pendingCancelIds = new Set(
+    (cancellationRequests ?? [])
+      .filter((r) => r.status === "PENDING")
+      .map((r) => r.saleId)
+  );
 
   async function handleSale(e: React.FormEvent) {
     e.preventDefault();
@@ -821,10 +1871,23 @@ export function SalesEntryAndListView({ channel, sales, products, customers, all
     });
     if (!res.ok) return toast.error(res.error.message);
     toast.success("Transaksi penjualan berhasil diposting & stok otomatis terpotong.");
+    setMarketplaceOrderRef("");
+    router.refresh();
   }
 
   const cols: ColumnDef<SaleDTO>[] = [
     { accessorKey: "invoiceNumber", header: "No. Faktur" },
+    ...(isMixedChannels
+      ? [{
+          accessorKey: "channel",
+          header: "Kanal",
+          cell: ({ row }: { row: { original: SaleDTO } }) => (
+            <Badge variant="outline" className="bg-[#E8EEF8] text-[#526D9B] border-none">
+              {row.original.channel}
+            </Badge>
+          ),
+        }]
+      : []),
     { accessorKey: "saleDate", header: "Tanggal", cell: ({ row }) => formatTanggal(row.original.saleDate) },
     { accessorKey: "customerName", header: "Pelanggan / Pembeli" },
     { accessorKey: "totalAmount", header: "Total", cell: ({ row }) => formatRupiah(row.original.totalAmount) },
@@ -838,26 +1901,84 @@ export function SalesEntryAndListView({ channel, sales, products, customers, all
         </Badge>
       ),
     },
+    {
+      id: "docStatus",
+      header: "Status",
+      cell: ({ row }) => {
+        const isCancelled = row.original.status === "CANCELLED" || row.original.orderStatus === "CANCELLED";
+        return (
+          <Badge className={isCancelled ? "bg-[#F4DFDF] text-[#BB6D70] border-none" : "bg-[#DDEBE3] text-[#638773] border-none"}>
+            {isCancelled ? "Dibatalkan" : "Aktif"}
+          </Badge>
+        );
+      },
+    },
     ...(channel !== "OFFLINE"
       ? [{
           id: "orderStatus",
           header: "Status Pesanan",
-          cell: ({ row }: { row: { original: SaleDTO } }) => (
-            <select
-              value={row.original.orderStatus}
-              onChange={async (e) => {
-                const res = await updateOnlineOrderStatusAction(row.original.id, e.target.value as SaleDTO["orderStatus"]);
-                if (!res.ok) toast.error(res.error.message);
-                else toast.success("Status pesanan diperbarui.");
-              }}
-              className="h-8 rounded border border-[#E5E7EB] bg-white px-2 text-xs"
-            >
-              <option value="PENDING">PENDING</option>
-              <option value="PACKED">PACKED</option>
-              <option value="SHIPPED">SHIPPED</option>
-              <option value="COMPLETED">COMPLETED</option>
-            </select>
-          ),
+          cell: ({ row }: { row: { original: SaleDTO } }) => {
+            const isCancelled = row.original.status === "CANCELLED" || row.original.orderStatus === "CANCELLED";
+            if (isCancelled) {
+              return <Badge className="bg-[#F4DFDF] text-[#BB6D70] border-none">CANCELLED</Badge>;
+            }
+            return (
+              <select
+                value={row.original.orderStatus}
+                onChange={async (e) => {
+                  const res = await updateOnlineOrderStatusAction(row.original.id, e.target.value as SaleDTO["orderStatus"]);
+                  if (!res.ok) toast.error(res.error.message);
+                  else {
+                    toast.success("Status pesanan diperbarui.");
+                    router.refresh();
+                  }
+                }}
+                className="h-8 rounded border border-[#E5E7EB] bg-white px-2 text-xs"
+              >
+                <option value="PENDING">PENDING</option>
+                <option value="PACKED">PACKED</option>
+                <option value="SHIPPED">SHIPPED</option>
+                <option value="COMPLETED">COMPLETED</option>
+              </select>
+            );
+          },
+        }]
+      : []),
+    ...(canCancel || canRequestCancel
+      ? [{
+          id: "actions",
+          header: "Aksi",
+          cell: ({ row }: { row: { original: SaleDTO } }) => {
+            const isCancelled = row.original.status === "CANCELLED" || row.original.orderStatus === "CANCELLED";
+            if (isCancelled) {
+              return <span className="text-xs text-[#9CA3AF]">Dibatalkan</span>;
+            }
+            if (canCancel) {
+              return (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="border-[#BB6D70] text-[#BB6D70] hover:bg-[#F4DFDF]"
+                  onClick={() => setCancelTarget(row.original)}
+                >
+                  <Ban className="mr-1 h-3.5 w-3.5" /> Batalkan
+                </Button>
+              );
+            }
+            if (pendingCancelIds.has(row.original.id)) {
+              return <Badge className="bg-[#F5E7D4] text-[#C28B50] border-none">Menunggu ACC</Badge>;
+            }
+            return (
+              <Button
+                size="sm"
+                variant="outline"
+                className="border-[#C28B50] text-[#9A6B38] hover:bg-[#FDF8F1]"
+                onClick={() => setRequestTarget(row.original)}
+              >
+                <Send className="mr-1 h-3.5 w-3.5" /> Ajukan Batal
+              </Button>
+            );
+          },
         }]
       : []),
   ];
@@ -879,7 +2000,7 @@ export function SalesEntryAndListView({ channel, sales, products, customers, all
                 </div>
               ) : (
                 <>
-                  <div><Label>Username Pembeli Marketplace</Label><Input value={customerName} onChange={(e) => setCustomerName(e.target.value)} placeholder="Shopee — username" required /></div>
+                  <div><Label>Username Pembeli Marketplace</Label><Input value={customerName} onChange={(e) => setCustomerName(e.target.value)} placeholder="Shopee - username" required /></div>
                   <div><Label>No. Pesanan Marketplace</Label><Input value={marketplaceOrderRef} onChange={(e) => setMarketplaceOrderRef(e.target.value)} placeholder="SHP-..." required /></div>
                 </>
               )}
@@ -895,7 +2016,7 @@ export function SalesEntryAndListView({ channel, sales, products, customers, all
                   }}
                   className="w-full h-9 rounded-md border border-[#E5E7EB] bg-white px-3 text-sm"
                 >
-                  {products.map((p) => <option key={p.id} value={p.id}>{p.code} — {p.name} ({formatRupiah(p.defaultPrice)})</option>)}
+                  {products.map((p) => <option key={p.id} value={p.id}>{p.code} {"\u2014"} {p.name} ({formatRupiah(p.defaultPrice)})</option>)}
                 </select>
               </div>
               <div><Label>Kuantitas</Label><Input type="number" value={qty} onChange={(e) => setQty(e.target.value)} min={1} required /></div>
@@ -911,23 +2032,89 @@ export function SalesEntryAndListView({ channel, sales, products, customers, all
           </CardContent>
         </Card>
       )}
+
+      {cancellationRequests && (canApproveCancellation || cancellationRequests.length > 0) && (
+        <CancellationRequestsPanel
+          requests={cancellationRequests}
+          canApprove={canApproveCancellation}
+          title={canApproveCancellation ? "Pengajuan Pembatalan Online (Perlu ACC)" : "Status Pengajuan Pembatalan Saya"}
+        />
+      )}
+
       <DataTable columns={cols} data={sales} total={sales.length} page={1} pageSize={50} />
+
+      <ReasonActionDialog
+        open={Boolean(cancelTarget)}
+        title={`Batalkan Faktur ${cancelTarget?.invoiceNumber ?? ""}?`}
+        description={`${cancelTarget?.channel ?? ""} - ${cancelTarget?.customerName ?? ""} (${formatRupiah(cancelTarget?.totalAmount ?? 0)}).`}
+        noteHint="Stok barang otomatis dikembalikan melalui mutasi REVERSAL dan faktur dikeluarkan dari piutang & laporan profit. Bila sudah ada pembayaran masuk, periksa menu Piutang / Pembayaran."
+        confirmLabel="Batalkan Faktur"
+        requireReason={true}
+        reasonLabel="Alasan Pembatalan"
+        onClose={() => setCancelTarget(null)}
+        onConfirm={async (reason) => {
+          if (!cancelTarget) return false;
+          const res = await cancelSaleAction({ id: cancelTarget.id, reason });
+          if (!res.ok) {
+            toast.error(res.error.message);
+            return false;
+          }
+          toast.success("Faktur penjualan dibatalkan & stok dikembalikan.");
+          router.refresh();
+          return true;
+        }}
+      />
+
+      <ReasonActionDialog
+        open={Boolean(requestTarget)}
+        title={`Ajukan Pembatalan ${requestTarget?.invoiceNumber ?? ""}?`}
+        description={`${requestTarget?.customerName ?? ""} (${requestTarget?.marketplaceOrderRef || "-"})`}
+        noteHint="Pengajuan akan dikirim ke Boss / Admin Gudang. Stok baru kembali setelah pengajuan disetujui."
+        confirmLabel="Kirim Pengajuan"
+        confirmVariant="primary"
+        requireReason={true}
+        reasonLabel="Alasan Pengajuan Pembatalan"
+        reasonPlaceholder="Contoh: Salah input jumlah pesanan / pembeli cancel di marketplace..."
+        onClose={() => setRequestTarget(null)}
+        onConfirm={async (reason) => {
+          if (!requestTarget) return false;
+          const res = await requestOnlineCancellationAction({ saleId: requestTarget.id, reason });
+          if (!res.ok) {
+            toast.error(res.error.message);
+            return false;
+          }
+          toast.success("Pengajuan pembatalan berhasil dikirim ke Boss / Admin Gudang.");
+          router.refresh();
+          return true;
+        }}
+      />
     </div>
   );
 }
 
 // --- 10. PIUTANG & PEMBAYARAN ---
-export function ReceivablesAndPaymentView({ receivables, payments }: { receivables: SaleDTO[]; payments: PaymentDTO[] }) {
+export function ReceivablesAndPaymentView({
+  receivables,
+  payments,
+  canDeletePayment = false,
+}: {
+  receivables: SaleDTO[];
+  payments: PaymentDTO[];
+  canDeletePayment?: boolean;
+}) {
+  const router = useRouter();
   const [saleId, setSaleId] = useState(receivables[0]?.id ?? "");
-  const [paymentDate, setPaymentDate] = useState("2026-11-21");
+  const [paymentDate, setPaymentDate] = useState(getJakartaToday());
   const [amount, setAmount] = useState(String(receivables[0]?.remainingAmount ?? 0));
   const [method, setMethod] = useState<"TUNAI" | "TRANSFER_BANK" | "QRIS">("TRANSFER_BANK");
+  const [deleteTarget, setDeleteTarget] = useState<PaymentDTO | null>(null);
 
   async function handlePay(e: React.FormEvent) {
     e.preventDefault();
     const res = await recordPaymentAction({ saleId, paymentDate, amount: Number(amount), method });
     if (!res.ok) return toast.error(res.error.message);
     toast.success("Pembayaran piutang berhasil dicatat.");
+    router.refresh();
   }
 
   const recCols: ColumnDef<SaleDTO>[] = [
@@ -945,6 +2132,22 @@ export function ReceivablesAndPaymentView({ receivables, payments }: { receivabl
     { accessorKey: "customerName", header: "Pelanggan" },
     { accessorKey: "amount", header: "Nominal", cell: ({ row }) => formatRupiah(row.original.amount) },
     { accessorKey: "method", header: "Metode" },
+    ...(canDeletePayment
+      ? [{
+          id: "actions",
+          header: "Aksi",
+          cell: ({ row }: { row: { original: PaymentDTO } }) => (
+            <Button
+              size="sm"
+              variant="outline"
+              className="border-[#BB6D70] text-[#BB6D70] hover:bg-[#F4DFDF]"
+              onClick={() => setDeleteTarget(row.original)}
+            >
+              <Trash2 className="mr-1 h-3.5 w-3.5" /> Hapus
+            </Button>
+          ),
+        }]
+      : []),
   ];
 
   return (
@@ -956,9 +2159,18 @@ export function ReceivablesAndPaymentView({ receivables, payments }: { receivabl
             <form onSubmit={handlePay} className="grid grid-cols-1 md:grid-cols-4 gap-4">
               <div className="md:col-span-2">
                 <Label>Faktur Belum Lunas</Label>
-                <select value={saleId} onChange={(e) => setSaleId(e.target.value)} className="w-full h-9 rounded-md border border-[#E5E7EB] bg-white px-3 text-sm">
+                <select
+                  value={saleId}
+                  onChange={(e) => {
+                    const nextId = e.target.value;
+                    setSaleId(nextId);
+                    const rec = receivables.find((r) => r.id === nextId);
+                    if (rec) setAmount(String(rec.remainingAmount));
+                  }}
+                  className="w-full h-9 rounded-md border border-[#E5E7EB] bg-white px-3 text-sm"
+                >
                   {receivables.map((r) => (
-                    <option key={r.id} value={r.id}>{r.invoiceNumber} — {r.customerName} (Sisa: {formatRupiah(r.remainingAmount)})</option>
+                    <option key={r.id} value={r.id}>{r.invoiceNumber} {"\u2014"} {r.customerName} (Sisa: {formatRupiah(r.remainingAmount)})</option>
                   ))}
                 </select>
               </div>
@@ -977,24 +2189,55 @@ export function ReceivablesAndPaymentView({ receivables, payments }: { receivabl
           </CardContent>
         </Card>
       )}
-      <DataTable columns={recCols} data={receivables} total={receivables.length} page={1} pageSize={50} />
-      <DataTable columns={payCols} data={payments} total={payments.length} page={1} pageSize={30} />
+      <div className="space-y-2">
+        <h2 className="text-sm font-semibold text-[#1F2937]">Daftar Piutang Belum Lunas</h2>
+        <DataTable columns={recCols} data={receivables} total={receivables.length} page={1} pageSize={50} />
+      </div>
+      <div className="space-y-2">
+        <h2 className="text-sm font-semibold text-[#1F2937]">Riwayat Pembayaran Masuk</h2>
+        <DataTable columns={payCols} data={payments} total={payments.length} page={1} pageSize={30} />
+      </div>
+
+      <ReasonActionDialog
+        open={Boolean(deleteTarget)}
+        title={`Hapus Pembayaran ${deleteTarget?.paymentNumber ?? ""}?`}
+        description={`Faktur ${deleteTarget?.invoiceNumber ?? ""} - ${deleteTarget?.customerName ?? ""} sebesar ${formatRupiah(deleteTarget?.amount ?? 0)}.`}
+        noteHint="Sisa piutang dan status pembayaran faktur terkait akan dihitung ulang secara otomatis."
+        confirmLabel="Hapus Pembayaran"
+        requireReason={true}
+        reasonLabel="Alasan Penghapusan"
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={async (reason) => {
+          if (!deleteTarget) return false;
+          const res = await deletePaymentAction({ id: deleteTarget.id, reason });
+          if (!res.ok) {
+            toast.error(res.error.message);
+            return false;
+          }
+          toast.success("Pembayaran berhasil dihapus & sisa piutang diperbarui.");
+          router.refresh();
+          return true;
+        }}
+      />
     </div>
   );
 }
 
 // --- 11. GAJI BULANAN (NON-HPP) & LAPORAN PROFIT ---
-export function SalaryExpenseView({ salaries }: { salaries: MonthlySalaryDTO[] }) {
-  const today = new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Asia/Jakarta",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(new Date());
+export function SalaryExpenseView({
+  salaries,
+  canDelete = false,
+}: {
+  salaries: MonthlySalaryDTO[];
+  canDelete?: boolean;
+}) {
+  const router = useRouter();
+  const today = getJakartaToday();
   const [monthKey, setMonthKey] = useState(today.slice(0, 7));
   const [paymentDate, setPaymentDate] = useState(today);
   const [totalAmount, setTotalAmount] = useState("");
   const [notes, setNotes] = useState("");
+  const [deleteTarget, setDeleteTarget] = useState<MonthlySalaryDTO | null>(null);
 
   async function handleSave(e: React.FormEvent) {
     e.preventDefault();
@@ -1006,6 +2249,7 @@ export function SalaryExpenseView({ salaries }: { salaries: MonthlySalaryDTO[] }
     });
     if (!res.ok) return toast.error(res.error.message);
     toast.success("Total gaji bulanan berhasil disimpan.");
+    router.refresh();
   }
 
   const cols: ColumnDef<MonthlySalaryDTO>[] = [
@@ -1033,6 +2277,22 @@ export function SalaryExpenseView({ salaries }: { salaries: MonthlySalaryDTO[] }
       cell: ({ row }) =>
         row.original.updatedAt ? formatTanggalWaktu(row.original.updatedAt) : "-",
     },
+    ...(canDelete
+      ? [{
+          id: "actions",
+          header: "Aksi",
+          cell: ({ row }: { row: { original: MonthlySalaryDTO } }) => (
+            <Button
+              size="sm"
+              variant="outline"
+              className="border-[#BB6D70] text-[#BB6D70] hover:bg-[#F4DFDF]"
+              onClick={() => setDeleteTarget(row.original)}
+            >
+              <Trash2 className="mr-1 h-3.5 w-3.5" /> Hapus
+            </Button>
+          ),
+        }]
+      : []),
   ];
 
   return (
@@ -1087,6 +2347,28 @@ export function SalaryExpenseView({ salaries }: { salaries: MonthlySalaryDTO[] }
         </CardContent>
       </Card>
       <DataTable columns={cols} data={salaries} total={salaries.length} page={1} pageSize={20} />
+
+      <ReasonActionDialog
+        open={Boolean(deleteTarget)}
+        title={`Hapus Gaji Bulan ${deleteTarget?.monthKey ?? ""}?`}
+        description={`Nominal ${formatRupiah(deleteTarget?.totalAmount ?? 0)} akan dihapus dari pengeluaran bulanan.`}
+        noteHint="Laporan profit akan langsung dihitung ulang setelah data gaji dihapus."
+        confirmLabel="Hapus Data Gaji"
+        requireReason={true}
+        reasonLabel="Alasan Penghapusan"
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={async (reason) => {
+          if (!deleteTarget) return false;
+          const res = await deleteMonthlySalaryAction({ id: deleteTarget.id, reason });
+          if (!res.ok) {
+            toast.error(res.error.message);
+            return false;
+          }
+          toast.success("Data gaji bulanan berhasil dihapus.");
+          router.refresh();
+          return true;
+        }}
+      />
     </div>
   );
 }
@@ -1131,13 +2413,21 @@ export function ProfitReportView({ rows, period }: { rows: ProfitReportRowDTO[];
 }
 
 // --- 12. USERS & AUDIT LOG ---
-export function UserListView({ users }: { users: UserDTO[] }) {
+export function UserListView({
+  users,
+  canDelete = false,
+}: {
+  users: UserDTO[];
+  canDelete?: boolean;
+}) {
+  const router = useRouter();
   const [name, setName] = useState("");
   const [username, setUsername] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [role, setRole] = useState<"ADMIN_GUDANG" | "ADMIN_ONLINE_A" | "ADMIN_ONLINE_B" | "BOSS">("ADMIN_GUDANG");
   const [submitting, setSubmitting] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<UserDTO | null>(null);
 
   async function handleCreate(e: React.FormEvent) {
     e.preventDefault();
@@ -1147,6 +2437,7 @@ export function UserListView({ users }: { users: UserDTO[] }) {
     if (!res.ok) return toast.error(res.error.message);
     toast.success("Akun pengguna baru berhasil dibuat.");
     setName(""); setUsername(""); setEmail(""); setPassword("");
+    router.refresh();
   }
 
   const cols: ColumnDef<UserDTO>[] = [
@@ -1171,17 +2462,32 @@ export function UserListView({ users }: { users: UserDTO[] }) {
       id: "actions",
       header: "Aksi",
       cell: ({ row }) => (
-        <Button
-          size="sm"
-          variant="outline"
-          onClick={async () => {
-            const res = await toggleUserStatusAction(row.original.id, !row.original.isActive);
-            if (!res.ok) toast.error(res.error.message);
-            else toast.success("Status akun diperbarui.");
-          }}
-        >
-          {row.original.isActive ? "Nonaktifkan" : "Aktifkan"}
-        </Button>
+        <div className="flex items-center gap-1.5">
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={async () => {
+              const res = await toggleUserStatusAction(row.original.id, !row.original.isActive);
+              if (!res.ok) toast.error(res.error.message);
+              else {
+                toast.success("Status akun diperbarui.");
+                router.refresh();
+              }
+            }}
+          >
+            {row.original.isActive ? "Nonaktifkan" : "Aktifkan"}
+          </Button>
+          {canDelete && (
+            <Button
+              size="sm"
+              variant="outline"
+              className="border-[#BB6D70] text-[#BB6D70] hover:bg-[#F4DFDF]"
+              onClick={() => setDeleteTarget(row.original)}
+            >
+              <Trash2 className="mr-1 h-3.5 w-3.5" /> Hapus
+            </Button>
+          )}
+        </div>
       ),
     },
   ];
@@ -1214,6 +2520,28 @@ export function UserListView({ users }: { users: UserDTO[] }) {
         </CardContent>
       </Card>
       <DataTable columns={cols} data={users} total={users.length} page={1} pageSize={20} />
+
+      <ReasonActionDialog
+        open={Boolean(deleteTarget)}
+        title={`Hapus Akun ${deleteTarget?.username ?? ""}?`}
+        description={`${deleteTarget?.name ?? ""} (${deleteTarget?.role ?? ""}) akan dihapus permanen.`}
+        noteHint="Sistem melarang penghapusan akun sendiri atau akun BOSS aktif terakhir."
+        confirmLabel="Hapus Akun"
+        requireReason={false}
+        reasonLabel="Alasan Penghapusan"
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={async (reason) => {
+          if (!deleteTarget) return false;
+          const res = await deleteUserAction({ id: deleteTarget.id, reason: reason || undefined });
+          if (!res.ok) {
+            toast.error(res.error.message);
+            return false;
+          }
+          toast.success("Akun pengguna berhasil dihapus.");
+          router.refresh();
+          return true;
+        }}
+      />
     </div>
   );
 }
@@ -1244,7 +2572,15 @@ export interface OnlineSaleWarehouseRow {
   paymentStatus: SaleDTO["paymentStatus"];
 }
 
-export function OnlineSalesReadOnlyView({ sales }: { sales: OnlineSaleWarehouseRow[] }) {
+export function OnlineSalesReadOnlyView({
+  sales,
+  cancellationRequests,
+  canApproveCancellation = false,
+}: {
+  sales: OnlineSaleWarehouseRow[];
+  cancellationRequests?: CancellationRequestDTO[];
+  canApproveCancellation?: boolean;
+}) {
   const [search, setSearch] = useState("");
   const [channelFilter, setChannelFilter] = useState<"ALL" | "ONLINE_A" | "ONLINE_B">("ALL");
 
@@ -1320,28 +2656,38 @@ export function OnlineSalesReadOnlyView({ sales }: { sales: OnlineSaleWarehouseR
   ];
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap gap-2">
-        <Button type="button" size="sm" variant={channelFilter === "ALL" ? "default" : "outline"} onClick={() => setChannelFilter("ALL")}>
-          Semua Kanal
-        </Button>
-        <Button type="button" size="sm" variant={channelFilter === "ONLINE_A" ? "default" : "outline"} onClick={() => setChannelFilter("ONLINE_A")}>
-          Online A
-        </Button>
-        <Button type="button" size="sm" variant={channelFilter === "ONLINE_B" ? "default" : "outline"} onClick={() => setChannelFilter("ONLINE_B")}>
-          Online B
-        </Button>
+    <div className="space-y-6">
+      {cancellationRequests && (
+        <CancellationRequestsPanel
+          requests={cancellationRequests}
+          canApprove={canApproveCancellation}
+          title="Pengajuan Pembatalan dari Admin Online (A & B)"
+        />
+      )}
+
+      <div className="space-y-4">
+        <div className="flex flex-wrap gap-2">
+          <Button type="button" size="sm" variant={channelFilter === "ALL" ? "default" : "outline"} onClick={() => setChannelFilter("ALL")}>
+            Semua Kanal
+          </Button>
+          <Button type="button" size="sm" variant={channelFilter === "ONLINE_A" ? "default" : "outline"} onClick={() => setChannelFilter("ONLINE_A")}>
+            Online A
+          </Button>
+          <Button type="button" size="sm" variant={channelFilter === "ONLINE_B" ? "default" : "outline"} onClick={() => setChannelFilter("ONLINE_B")}>
+            Online B
+          </Button>
+        </div>
+        <DataTable
+          columns={cols}
+          data={filtered}
+          total={filtered.length}
+          page={1}
+          pageSize={50}
+          searchValue={search}
+          onSearchChange={setSearch}
+          searchPlaceholder="Cari faktur, no. pesanan, pembeli, atau produk..."
+        />
       </div>
-      <DataTable
-        columns={cols}
-        data={filtered}
-        total={filtered.length}
-        page={1}
-        pageSize={50}
-        searchValue={search}
-        onSearchChange={setSearch}
-        searchPlaceholder="Cari faktur, no. pesanan, pembeli, atau produk..."
-      />
     </div>
   );
 }

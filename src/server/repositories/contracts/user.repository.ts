@@ -7,4 +7,5 @@ export interface UserRepository {
   listUsers(query: PaginatedQuery<{ role?: UserRole; isActive?: boolean }>): Promise<PaginatedResult<UserDTO>>;
   createUser(data: { name: string; username: string; email: string; passwordHash: string; role: UserRole }): Promise<UserDTO>;
   updateUserStatus(id: string, isActive: boolean): Promise<UserDTO>;
+  deleteUser(id: string): Promise<void>;
 }

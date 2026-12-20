@@ -2,7 +2,7 @@ import "server-only";
 import { auth } from "@/lib/auth";
 import { requirePermission } from "@/lib/permissions";
 import { getContainer } from "@/server/container";
-import { SaleDTO, SalesChannel, StockLocationCode } from "@/types/dto";
+import { SaleDTO, SalesChannel, StockLocationCode, CancellationRequestStatus } from "@/types/dto";
 
 async function getSessionRole() {
   const session = await auth();
@@ -132,7 +132,9 @@ export async function querySales(params: { page?: number; search?: string; chann
   });
 
   if (params.onlyReceivables) {
-    const filtered = res.items.filter((s) => s.remainingAmount > 0);
+    const filtered = res.items.filter(
+      (s) => s.status !== "CANCELLED" && s.orderStatus !== "CANCELLED" && s.remainingAmount > 0
+    );
     return { ...res, items: filtered, total: filtered.length };
   }
   return res;
@@ -231,4 +233,29 @@ export async function queryOnlineSalesReadOnly(params: {
 
   const total = results.reduce((sum, r) => sum + r.total, 0);
   return { items, total };
+}
+
+export async function queryCancellationRequests(params: {
+  page?: number;
+  search?: string;
+  status?: CancellationRequestStatus;
+  channel?: "ONLINE_A" | "ONLINE_B";
+} = {}) {
+  const user = await getSessionRole();
+  requirePermission(user?.role, "online_sales", "view");
+
+  const forcedChannel: "ONLINE_A" | "ONLINE_B" | undefined =
+    user?.role === "ADMIN_ONLINE_A" ? "ONLINE_A" :
+    user?.role === "ADMIN_ONLINE_B" ? "ONLINE_B" :
+    params.channel;
+
+  return getContainer().salesRepository.listCancellationRequests({
+    page: params.page ?? 1,
+    pageSize: 50,
+    search: params.search,
+    filters: {
+      ...(params.status ? { status: params.status } : {}),
+      ...(forcedChannel ? { channel: forcedChannel } : {}),
+    },
+  });
 }

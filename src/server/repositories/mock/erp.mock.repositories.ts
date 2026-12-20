@@ -7,7 +7,7 @@ import {
   ProductMasterDTO, MaterialMasterDTO, SupplierDTO, CustomerDTO, QcDefectCategoryDTO,
   StockBalanceDTO, InventoryMovementDTO, MaterialReceiptDTO, ProductionOrderDTO,
   QcInspectionDTO, StockTransferDTO, SaleDTO, PaymentDTO, MonthlySalaryDTO,
-  AuditLogDTO, StockLocationCode, SalesChannel
+  AuditLogDTO, StockLocationCode, SalesChannel, CancellationRequestDTO, CancellationRequestStatus
 } from "@/types/dto";
 import { PaginatedQuery, PaginatedResult } from "@/types/pagination";
 import { getMockStore, simulateMockNetwork } from "@/mocks/store";
@@ -24,6 +24,8 @@ function paginate<T>(items: T[], query: PaginatedQuery): PaginatedResult<T> {
 function genId(prefix: string): string {
   return `${prefix}-${Date.now()}-${Math.floor(Math.random() * 9000 + 1000)}`;
 }
+
+const mockCancellationRequests: CancellationRequestDTO[] = [];
 
 export class MockMasterDataRepository implements MasterDataRepository {
   async listProducts(query: PaginatedQuery<{ onlineChannel?: string; isActive?: boolean }>): Promise<PaginatedResult<ProductMasterDTO>> {
@@ -163,6 +165,41 @@ export class MockMasterDataRepository implements MasterDataRepository {
     found.isActive = isActive;
     return found;
   }
+
+  async deleteProduct(id: string): Promise<void> {
+    await simulateMockNetwork();
+    const list = getMockStore().products;
+    const idx = list.findIndex((p) => p.id === id);
+    if (idx !== -1) list.splice(idx, 1);
+  }
+
+  async deleteMaterial(id: string): Promise<void> {
+    await simulateMockNetwork();
+    const list = getMockStore().materials;
+    const idx = list.findIndex((m) => m.id === id);
+    if (idx !== -1) list.splice(idx, 1);
+  }
+
+  async deleteSupplier(id: string): Promise<void> {
+    await simulateMockNetwork();
+    const list = getMockStore().suppliers;
+    const idx = list.findIndex((s) => s.id === id);
+    if (idx !== -1) list.splice(idx, 1);
+  }
+
+  async deleteCustomer(id: string): Promise<void> {
+    await simulateMockNetwork();
+    const list = getMockStore().customers;
+    const idx = list.findIndex((c) => c.id === id);
+    if (idx !== -1) list.splice(idx, 1);
+  }
+
+  async deleteQcDefectCategory(id: string): Promise<void> {
+    await simulateMockNetwork();
+    const list = getMockStore().qcDefectCategories;
+    const idx = list.findIndex((q) => q.id === id);
+    if (idx !== -1) list.splice(idx, 1);
+  }
 }
 
 export class MockInventoryRepository implements InventoryRepository {
@@ -239,6 +276,10 @@ export class MockInventoryRepository implements InventoryRepository {
     if (query.filters?.itemId) rows = rows.filter((m) => m.itemId === query.filters?.itemId);
     return paginate(rows, query);
   }
+
+  async getMovementById(id: string): Promise<InventoryMovementDTO | null> {
+    return getMockStore().movements.find((m) => m.id === id) ?? null;
+  }
 }
 
 export class MockOperationsRepository implements OperationsRepository {
@@ -252,10 +293,22 @@ export class MockOperationsRepository implements OperationsRepository {
     return paginate(rows, query);
   }
 
+  async getReceiptById(id: string): Promise<MaterialReceiptDTO | null> {
+    return getMockStore().materialReceipts.find((r) => r.id === id) ?? null;
+  }
+
   async createReceipt(data: Omit<MaterialReceiptDTO, "id">): Promise<MaterialReceiptDTO> {
     const item: MaterialReceiptDTO = { ...data, id: genId("gr") };
     getMockStore().materialReceipts.unshift(item);
     return item;
+  }
+
+  async updateReceiptStatus(id: string, status: MaterialReceiptDTO["status"], notes?: string): Promise<MaterialReceiptDTO> {
+    const found = getMockStore().materialReceipts.find((r) => r.id === id);
+    if (!found) throw new AppError("NOT_FOUND", "Dokumen penerimaan tidak ditemukan.");
+    found.status = status;
+    if (notes !== undefined) found.notes = notes;
+    return { ...found };
   }
 
   async listProductions(query: PaginatedQuery<{ qcCompleted?: boolean }>): Promise<PaginatedResult<ProductionOrderDTO>> {
@@ -281,9 +334,22 @@ export class MockOperationsRepository implements OperationsRepository {
     return item;
   }
 
+  async updateProductionStatus(id: string, status: ProductionOrderDTO["status"], notes?: string): Promise<ProductionOrderDTO> {
+    const found = getMockStore().productionOrders.find((p) => p.id === id);
+    if (!found) throw new AppError("NOT_FOUND", "Dokumen produksi tidak ditemukan.");
+    found.status = status;
+    if (notes !== undefined) found.notes = notes;
+    return { ...found };
+  }
+
   async markProductionQcCompleted(id: string): Promise<void> {
     const found = getMockStore().productionOrders.find((p) => p.id === id);
     if (found) found.qcCompleted = true;
+  }
+
+  async unmarkProductionQcCompleted(id: string): Promise<void> {
+    const found = getMockStore().productionOrders.find((p) => p.id === id);
+    if (found) found.qcCompleted = false;
   }
 
   async listQcInspections(query: PaginatedQuery): Promise<PaginatedResult<QcInspectionDTO>> {
@@ -296,10 +362,22 @@ export class MockOperationsRepository implements OperationsRepository {
     return paginate(rows, query);
   }
 
+  async getQcInspectionById(id: string): Promise<QcInspectionDTO | null> {
+    return getMockStore().qcInspections.find((x) => x.id === id) ?? null;
+  }
+
   async createQcInspection(data: Omit<QcInspectionDTO, "id">): Promise<QcInspectionDTO> {
     const item: QcInspectionDTO = { ...data, id: genId("qc") };
     getMockStore().qcInspections.unshift(item);
     return item;
+  }
+
+  async updateQcInspectionStatus(id: string, status: QcInspectionDTO["status"], notes?: string): Promise<QcInspectionDTO> {
+    const found = getMockStore().qcInspections.find((x) => x.id === id);
+    if (!found) throw new AppError("NOT_FOUND", "Dokumen QC tidak ditemukan.");
+    found.status = status;
+    if (notes !== undefined) found.notes = notes;
+    return { ...found };
   }
 
   async listTransfers(query: PaginatedQuery): Promise<PaginatedResult<StockTransferDTO>> {
@@ -312,10 +390,22 @@ export class MockOperationsRepository implements OperationsRepository {
     return paginate(rows, query);
   }
 
+  async getTransferById(id: string): Promise<StockTransferDTO | null> {
+    return getMockStore().stockTransfers.find((t) => t.id === id) ?? null;
+  }
+
   async createTransfer(data: Omit<StockTransferDTO, "id">): Promise<StockTransferDTO> {
     const item: StockTransferDTO = { ...data, id: genId("trf") };
     getMockStore().stockTransfers.unshift(item);
     return item;
+  }
+
+  async updateTransferStatus(id: string, status: StockTransferDTO["status"], notes?: string): Promise<StockTransferDTO> {
+    const found = getMockStore().stockTransfers.find((t) => t.id === id);
+    if (!found) throw new AppError("NOT_FOUND", "Dokumen transfer tidak ditemukan.");
+    found.status = status;
+    if (notes !== undefined) found.notes = notes;
+    return { ...found };
   }
 }
 
@@ -358,6 +448,15 @@ export class MockSalesAndFinanceRepository implements SalesAndFinanceRepository 
     return { ...found };
   }
 
+  async cancelSale(saleId: string, notes?: string): Promise<SaleDTO> {
+    const found = getMockStore().sales.find((s) => s.id === saleId);
+    if (!found) throw new AppError("NOT_FOUND", "Faktur penjualan tidak ditemukan.");
+    found.status = "CANCELLED";
+    found.orderStatus = "CANCELLED";
+    if (notes !== undefined) found.notes = notes;
+    return { ...found };
+  }
+
   async listPayments(query: PaginatedQuery<{ channel?: SalesChannel }>): Promise<PaginatedResult<PaymentDTO>> {
     await simulateMockNetwork();
     let rows = [...getMockStore().payments];
@@ -369,15 +468,29 @@ export class MockSalesAndFinanceRepository implements SalesAndFinanceRepository 
     return paginate(rows, query);
   }
 
+  async getPaymentById(id: string): Promise<PaymentDTO | null> {
+    return getMockStore().payments.find((p) => p.id === id) ?? null;
+  }
+
   async createPayment(data: Omit<PaymentDTO, "id">): Promise<PaymentDTO> {
     const item: PaymentDTO = { ...data, id: genId("pay") };
     getMockStore().payments.unshift(item);
     return item;
   }
 
+  async deletePayment(id: string): Promise<void> {
+    const list = getMockStore().payments;
+    const idx = list.findIndex((p) => p.id === id);
+    if (idx !== -1) list.splice(idx, 1);
+  }
+
   async listMonthlySalaries(): Promise<MonthlySalaryDTO[]> {
     await simulateMockNetwork();
     return [...getMockStore().monthlySalaries];
+  }
+
+  async getMonthlySalaryById(id: string): Promise<MonthlySalaryDTO | null> {
+    return getMockStore().monthlySalaries.find((s) => s.id === id) ?? null;
   }
 
   async upsertMonthlySalary(data: Omit<MonthlySalaryDTO, "id">): Promise<MonthlySalaryDTO> {
@@ -390,6 +503,60 @@ export class MockSalesAndFinanceRepository implements SalesAndFinanceRepository 
     const created: MonthlySalaryDTO = { ...data, id: genId("sal-mon") };
     list.unshift(created);
     return created;
+  }
+
+  async deleteMonthlySalary(id: string): Promise<void> {
+    const list = getMockStore().monthlySalaries;
+    const idx = list.findIndex((s) => s.id === id);
+    if (idx !== -1) list.splice(idx, 1);
+  }
+
+  async listCancellationRequests(query: PaginatedQuery<{ status?: CancellationRequestStatus; channel?: "ONLINE_A" | "ONLINE_B" }>): Promise<PaginatedResult<CancellationRequestDTO>> {
+    await simulateMockNetwork();
+    let rows = [...mockCancellationRequests];
+    if (query.search) {
+      const q = query.search.toLowerCase();
+      rows = rows.filter((r) =>
+        r.invoiceNumber.toLowerCase().includes(q) ||
+        r.customerName.toLowerCase().includes(q) ||
+        r.itemsSummary.toLowerCase().includes(q) ||
+        r.reason.toLowerCase().includes(q)
+      );
+    }
+    if (query.filters?.status) rows = rows.filter((r) => r.status === query.filters?.status);
+    if (query.filters?.channel) rows = rows.filter((r) => r.channel === query.filters?.channel);
+    return paginate(rows, query);
+  }
+
+  async getCancellationRequestById(id: string): Promise<CancellationRequestDTO | null> {
+    return mockCancellationRequests.find((r) => r.id === id) ?? null;
+  }
+
+  async findPendingCancellationBySaleId(saleId: string): Promise<CancellationRequestDTO | null> {
+    return mockCancellationRequests.find((r) => r.saleId === saleId && r.status === "PENDING") ?? null;
+  }
+
+  async createCancellationRequest(data: Omit<CancellationRequestDTO, "id">): Promise<CancellationRequestDTO> {
+    if (mockCancellationRequests.some((r) => r.saleId === data.saleId && r.status === "PENDING")) {
+      throw new AppError("INVALID_STATE", "Pengajuan pembatalan untuk faktur ini masih menunggu persetujuan.");
+    }
+    const created: CancellationRequestDTO = { ...data, id: genId("creq") };
+    mockCancellationRequests.unshift(created);
+    return { ...created };
+  }
+
+  async resolveCancellationRequest(id: string, data: {
+    status: "APPROVED" | "REJECTED";
+    resolvedById: string;
+    resolvedByName: string;
+    resolvedByRole: "BOSS" | "ADMIN_GUDANG";
+    resolutionNotes?: string;
+    resolvedAt: string;
+  }): Promise<CancellationRequestDTO> {
+    const found = mockCancellationRequests.find((r) => r.id === id && r.status === "PENDING");
+    if (!found) throw new AppError("INVALID_STATE", "Pengajuan pembatalan tidak ditemukan atau sudah diproses sebelumnya.");
+    Object.assign(found, data);
+    return { ...found };
   }
 }
 

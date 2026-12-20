@@ -68,4 +68,12 @@ export class MockUserRepository implements UserRepository {
     const { passwordHash: _pw, ...dto } = found;
     return dto;
   }
+
+  async deleteUser(id: string): Promise<void> {
+    await simulateMockNetwork();
+    const list = getMockStore().users;
+    const idx = list.findIndex((u) => u.id === id);
+    if (idx === -1) throw new AppError("NOT_FOUND", "Pengguna tidak ditemukan.");
+    list.splice(idx, 1);
+  }
 }

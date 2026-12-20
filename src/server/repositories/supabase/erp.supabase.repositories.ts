@@ -7,7 +7,7 @@ import {
   ProductMasterDTO, MaterialMasterDTO, SupplierDTO, CustomerDTO, QcDefectCategoryDTO,
   StockBalanceDTO, InventoryMovementDTO, MaterialReceiptDTO, ProductionOrderDTO,
   QcInspectionDTO, StockTransferDTO, SaleDTO, PaymentDTO, MonthlySalaryDTO,
-  AuditLogDTO, StockLocationCode, SalesChannel, OnlineChannel
+  AuditLogDTO, StockLocationCode, SalesChannel, OnlineChannel, CancellationRequestDTO, CancellationRequestStatus
 } from "@/types/dto";
 import { PaginatedQuery, PaginatedResult } from "@/types/pagination";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
@@ -85,6 +85,173 @@ function mapSale(r: Record<string, unknown>): SaleDTO {
     status: r.status as SaleDTO["status"],
     createdByName: String(r.created_by_name),
   };
+}
+
+function sanitizeOrFilter(raw: string): string {
+  return raw.replace(/[,()"'\\;%_*]/g, " ").trim().slice(0, 100);
+}
+
+function mapMovement(r: Record<string, unknown>): InventoryMovementDTO {
+  return {
+    id: String(r.id),
+    movementDate: String(r.movement_date),
+    itemType: r.item_type as "MATERIAL" | "PRODUCT",
+    itemId: String(r.item_id),
+    itemCode: String(r.item_code),
+    itemName: String(r.item_name),
+    locationCode: r.location_code as StockLocationCode,
+    direction: r.direction as "IN" | "OUT",
+    qty: Number(r.qty),
+    balanceAfter: Number(r.balance_after),
+    refType: r.ref_type as InventoryMovementDTO["refType"],
+    refNumber: String(r.ref_number),
+    notes: r.notes ? String(r.notes) : undefined,
+    actorName: String(r.actor_name),
+  };
+}
+
+function mapReceipt(r: Record<string, unknown>): MaterialReceiptDTO {
+  return {
+    id: String(r.id),
+    receiptNumber: String(r.receipt_number),
+    receiptDate: String(r.receipt_date),
+    supplierId: String(r.supplier_id),
+    supplierName: String(r.supplier_name),
+    materialId: String(r.material_id),
+    materialCode: String(r.material_code),
+    materialName: String(r.material_name),
+    materialType: r.material_type as "BAHAN_BAKU" | "BAHAN_PELENGKAP",
+    unit: String(r.unit),
+    qty: Number(r.qty),
+    unitPrice: Number(r.unit_price),
+    totalAmount: Number(r.total_amount),
+    externalDocNumber: String(r.external_doc_number),
+    notes: r.notes ? String(r.notes) : undefined,
+    status: r.status as MaterialReceiptDTO["status"],
+    createdByName: String(r.created_by_name),
+  };
+}
+
+function mapProduction(r: Record<string, unknown>): ProductionOrderDTO {
+  return {
+    id: String(r.id),
+    productionNumber: String(r.production_number),
+    productionDate: String(r.production_date),
+    batchCode: String(r.batch_code),
+    productId: String(r.product_id),
+    productCode: String(r.product_code),
+    productName: String(r.product_name),
+    unit: String(r.unit),
+    targetQty: Number(r.target_qty),
+    actualQty: Number(r.actual_qty),
+    materialsUsed: (r.materials_used as ProductionOrderDTO["materialsUsed"]) ?? [],
+    picName: String(r.pic_name),
+    notes: r.notes ? String(r.notes) : undefined,
+    status: r.status as ProductionOrderDTO["status"],
+    qcCompleted: Boolean(r.qc_completed),
+  };
+}
+
+function mapQcInspection(r: Record<string, unknown>): QcInspectionDTO {
+  return {
+    id: String(r.id),
+    qcNumber: String(r.qc_number),
+    inspectionDate: String(r.inspection_date),
+    productionId: String(r.production_id),
+    productionNumber: String(r.production_number),
+    batchCode: String(r.batch_code),
+    productId: String(r.product_id),
+    productCode: String(r.product_code),
+    productName: String(r.product_name),
+    inspectedQty: Number(r.inspected_qty),
+    okQty: Number(r.ok_qty),
+    ngQty: Number(r.ng_qty),
+    defectCategoryId: r.defect_category_id ? String(r.defect_category_id) : undefined,
+    defectCategoryName: r.defect_category_name ? String(r.defect_category_name) : undefined,
+    inspectorName: String(r.inspector_name),
+    notes: r.notes ? String(r.notes) : undefined,
+    status: r.status as QcInspectionDTO["status"],
+  };
+}
+
+function mapTransfer(r: Record<string, unknown>): StockTransferDTO {
+  return {
+    id: String(r.id),
+    transferNumber: String(r.transfer_number),
+    transferDate: String(r.transfer_date),
+    fromLocation: r.from_location as StockLocationCode,
+    toLocation: r.to_location as StockLocationCode,
+    productId: String(r.product_id),
+    productCode: String(r.product_code),
+    productName: String(r.product_name),
+    qty: Number(r.qty),
+    picName: String(r.pic_name),
+    notes: r.notes ? String(r.notes) : undefined,
+    status: r.status as StockTransferDTO["status"],
+  };
+}
+
+function mapPayment(r: Record<string, unknown>): PaymentDTO {
+  return {
+    id: String(r.id),
+    paymentNumber: String(r.payment_number),
+    paymentDate: String(r.payment_date),
+    saleId: String(r.sale_id),
+    invoiceNumber: String(r.invoice_number),
+    customerName: String(r.customer_name),
+    channel: r.channel as SalesChannel,
+    amount: Number(r.amount),
+    method: r.method as PaymentDTO["method"],
+    notes: r.notes ? String(r.notes) : undefined,
+    recordedByName: String(r.recorded_by_name),
+  };
+}
+
+function mapSalary(r: Record<string, unknown>): MonthlySalaryDTO {
+  return {
+    id: String(r.id),
+    monthKey: String(r.month_key),
+    paymentDate: r.payment_date
+      ? String(r.payment_date)
+      : r.updated_at
+      ? String(r.updated_at).slice(0, 10)
+      : `${String(r.month_key)}-01`,
+    totalAmount: Number(r.total_amount),
+    notes: r.notes ? String(r.notes) : undefined,
+    updatedAt: String(r.updated_at),
+    recordedByName: String(r.recorded_by_name),
+  };
+}
+
+function mapCancellationRequest(r: Record<string, unknown>): CancellationRequestDTO {
+  return {
+    id: String(r.id),
+    saleId: String(r.sale_id),
+    invoiceNumber: String(r.invoice_number),
+    channel: r.channel as "ONLINE_A" | "ONLINE_B",
+    customerName: String(r.customer_name),
+    marketplaceOrderRef: r.marketplace_order_ref ? String(r.marketplace_order_ref) : undefined,
+    itemsSummary: String(r.items_summary),
+    totalQty: Number(r.total_qty),
+    reason: String(r.reason),
+    status: r.status as CancellationRequestStatus,
+    requestedById: String(r.requested_by_id),
+    requestedByName: String(r.requested_by_name),
+    requestedByRole: r.requested_by_role as "ADMIN_ONLINE_A" | "ADMIN_ONLINE_B",
+    requestedAt: String(r.requested_at),
+    resolvedById: r.resolved_by_id ? String(r.resolved_by_id) : undefined,
+    resolvedByName: r.resolved_by_name ? String(r.resolved_by_name) : undefined,
+    resolvedByRole: r.resolved_by_role ? (r.resolved_by_role as "BOSS" | "ADMIN_GUDANG") : undefined,
+    resolutionNotes: r.resolution_notes ? String(r.resolution_notes) : undefined,
+    resolvedAt: r.resolved_at ? String(r.resolved_at) : undefined,
+  };
+}
+
+function throwDeleteError(error: { code?: string; message: string }, label: string): never {
+  if (error.code === "23503") {
+    throw new AppError("INVALID_STATE", `${label} tidak dapat dihapus karena masih digunakan di transaksi lain.`);
+  }
+  throw new AppError("INTERNAL_ERROR", error.message);
 }
 
 export class SupabaseMasterDataRepository implements MasterDataRepository {
@@ -255,6 +422,31 @@ export class SupabaseMasterDataRepository implements MasterDataRepository {
     if (error) throw new AppError("INTERNAL_ERROR", error.message);
     return { id: r.id, name: r.name, isActive: r.is_active };
   }
+
+  async deleteProduct(id: string): Promise<void> {
+    const { error } = await getSupabaseAdmin().from("products").delete().eq("id", id);
+    if (error) throwDeleteError(error, "Produk");
+  }
+
+  async deleteMaterial(id: string): Promise<void> {
+    const { error } = await getSupabaseAdmin().from("materials").delete().eq("id", id);
+    if (error) throwDeleteError(error, "Bahan");
+  }
+
+  async deleteSupplier(id: string): Promise<void> {
+    const { error } = await getSupabaseAdmin().from("suppliers").delete().eq("id", id);
+    if (error) throwDeleteError(error, "Supplier");
+  }
+
+  async deleteCustomer(id: string): Promise<void> {
+    const { error } = await getSupabaseAdmin().from("customers").delete().eq("id", id);
+    if (error) throwDeleteError(error, "Pelanggan");
+  }
+
+  async deleteQcDefectCategory(id: string): Promise<void> {
+    const { error } = await getSupabaseAdmin().from("qc_defect_categories").delete().eq("id", id);
+    if (error) throwDeleteError(error, "Kategori cacat QC");
+  }
 }
 
 export class SupabaseInventoryRepository implements InventoryRepository {
@@ -391,6 +583,11 @@ export class SupabaseInventoryRepository implements InventoryRepository {
       total: count ?? 0, page, pageSize,
     };
   }
+
+  async getMovementById(id: string): Promise<InventoryMovementDTO | null> {
+    const { data } = await getSupabaseAdmin().from("inventory_movements").select("*").eq("id", id).maybeSingle();
+    return data ? mapMovement(data) : null;
+  }
 }
 
 export class SupabaseOperationsRepository implements OperationsRepository {
@@ -400,16 +597,12 @@ export class SupabaseOperationsRepository implements OperationsRepository {
     if (query.search) req = req.or(`receipt_number.ilike.%${query.search}%,supplier_name.ilike.%${query.search}%,material_name.ilike.%${query.search}%`);
     const { data, count, error } = await req.range(from, to);
     if (error) throw new AppError("INTERNAL_ERROR", error.message);
-    return {
-      items: (data ?? []).map((r) => ({
-        id: r.id, receiptNumber: r.receipt_number, receiptDate: r.receipt_date,
-        supplierId: r.supplier_id, supplierName: r.supplier_name, materialId: r.material_id,
-        materialCode: r.material_code, materialName: r.material_name, materialType: r.material_type,
-        unit: r.unit, qty: Number(r.qty), unitPrice: Number(r.unit_price), totalAmount: Number(r.total_amount),
-        externalDocNumber: r.external_doc_number, notes: r.notes ?? undefined, status: r.status, createdByName: r.created_by_name,
-      })),
-      total: count ?? 0, page, pageSize,
-    };
+    return { items: (data ?? []).map(mapReceipt), total: count ?? 0, page, pageSize };
+  }
+
+  async getReceiptById(id: string): Promise<MaterialReceiptDTO | null> {
+    const { data } = await getSupabaseAdmin().from("material_receipts").select("*").eq("id", id).maybeSingle();
+    return data ? mapReceipt(data) : null;
   }
 
   async createReceipt(data: Omit<MaterialReceiptDTO, "id">): Promise<MaterialReceiptDTO> {
@@ -426,6 +619,14 @@ export class SupabaseOperationsRepository implements OperationsRepository {
     return { ...data, id: r.id };
   }
 
+  async updateReceiptStatus(id: string, status: MaterialReceiptDTO["status"], notes?: string): Promise<MaterialReceiptDTO> {
+    const payload: Record<string, unknown> = { status };
+    if (notes !== undefined) payload.notes = notes;
+    const { data: r, error } = await getSupabaseAdmin().from("material_receipts").update(payload).eq("id", id).select("*").single();
+    if (error) throw new AppError("INTERNAL_ERROR", error.message);
+    return mapReceipt(r);
+  }
+
   async listProductions(query: PaginatedQuery<{ qcCompleted?: boolean }>): Promise<PaginatedResult<ProductionOrderDTO>> {
     const { page, pageSize, from, to } = pageRange(query);
     let req = getSupabaseAdmin().from("production_orders").select("*", { count: "exact" }).order("production_date", { ascending: false });
@@ -433,28 +634,12 @@ export class SupabaseOperationsRepository implements OperationsRepository {
     if (typeof query.filters?.qcCompleted === "boolean") req = req.eq("qc_completed", query.filters.qcCompleted);
     const { data, count, error } = await req.range(from, to);
     if (error) throw new AppError("INTERNAL_ERROR", error.message);
-    return {
-      items: (data ?? []).map((r) => ({
-        id: r.id, productionNumber: r.production_number, productionDate: r.production_date,
-        batchCode: r.batch_code, productId: r.product_id, productCode: r.product_code,
-        productName: r.product_name, unit: r.unit, targetQty: Number(r.target_qty),
-        actualQty: Number(r.actual_qty), materialsUsed: r.materials_used ?? [],
-        picName: r.pic_name, notes: r.notes ?? undefined, status: r.status, qcCompleted: r.qc_completed,
-      })),
-      total: count ?? 0, page, pageSize,
-    };
+    return { items: (data ?? []).map(mapProduction), total: count ?? 0, page, pageSize };
   }
 
   async getProductionById(id: string): Promise<ProductionOrderDTO | null> {
-    const { data: r } = await getSupabaseAdmin().from("production_orders").select("*").eq("id", id).maybeSingle();
-    if (!r) return null;
-    return {
-      id: r.id, productionNumber: r.production_number, productionDate: r.production_date,
-      batchCode: r.batch_code, productId: r.product_id, productCode: r.product_code,
-      productName: r.product_name, unit: r.unit, targetQty: Number(r.target_qty),
-      actualQty: Number(r.actual_qty), materialsUsed: r.materials_used ?? [],
-      picName: r.pic_name, notes: r.notes ?? undefined, status: r.status, qcCompleted: r.qc_completed,
-    };
+    const { data } = await getSupabaseAdmin().from("production_orders").select("*").eq("id", id).maybeSingle();
+    return data ? mapProduction(data) : null;
   }
 
   async createProduction(data: Omit<ProductionOrderDTO, "id">): Promise<ProductionOrderDTO> {
@@ -469,8 +654,21 @@ export class SupabaseOperationsRepository implements OperationsRepository {
     return { ...data, id: r.id };
   }
 
+  async updateProductionStatus(id: string, status: ProductionOrderDTO["status"], notes?: string): Promise<ProductionOrderDTO> {
+    const payload: Record<string, unknown> = { status };
+    if (notes !== undefined) payload.notes = notes;
+    const { data: r, error } = await getSupabaseAdmin().from("production_orders").update(payload).eq("id", id).select("*").single();
+    if (error) throw new AppError("INTERNAL_ERROR", error.message);
+    return mapProduction(r);
+  }
+
   async markProductionQcCompleted(id: string): Promise<void> {
     const { error } = await getSupabaseAdmin().from("production_orders").update({ qc_completed: true }).eq("id", id);
+    if (error) throw new AppError("INTERNAL_ERROR", error.message);
+  }
+
+  async unmarkProductionQcCompleted(id: string): Promise<void> {
+    const { error } = await getSupabaseAdmin().from("production_orders").update({ qc_completed: false }).eq("id", id);
     if (error) throw new AppError("INTERNAL_ERROR", error.message);
   }
 
@@ -480,17 +678,12 @@ export class SupabaseOperationsRepository implements OperationsRepository {
     if (query.search) req = req.or(`qc_number.ilike.%${query.search}%,batch_code.ilike.%${query.search}%`);
     const { data, count, error } = await req.range(from, to);
     if (error) throw new AppError("INTERNAL_ERROR", error.message);
-    return {
-      items: (data ?? []).map((r) => ({
-        id: r.id, qcNumber: r.qc_number, inspectionDate: r.inspection_date,
-        productionId: r.production_id, productionNumber: r.production_number, batchCode: r.batch_code,
-        productId: r.product_id, productCode: r.product_code, productName: r.product_name,
-        inspectedQty: Number(r.inspected_qty), okQty: Number(r.ok_qty), ngQty: Number(r.ng_qty),
-        defectCategoryId: r.defect_category_id ?? undefined, defectCategoryName: r.defect_category_name ?? undefined,
-        inspectorName: r.inspector_name, notes: r.notes ?? undefined, status: r.status,
-      })),
-      total: count ?? 0, page, pageSize,
-    };
+    return { items: (data ?? []).map(mapQcInspection), total: count ?? 0, page, pageSize };
+  }
+
+  async getQcInspectionById(id: string): Promise<QcInspectionDTO | null> {
+    const { data } = await getSupabaseAdmin().from("qc_inspections").select("*").eq("id", id).maybeSingle();
+    return data ? mapQcInspection(data) : null;
   }
 
   async createQcInspection(data: Omit<QcInspectionDTO, "id">): Promise<QcInspectionDTO> {
@@ -506,21 +699,26 @@ export class SupabaseOperationsRepository implements OperationsRepository {
     return { ...data, id: r.id };
   }
 
+  async updateQcInspectionStatus(id: string, status: QcInspectionDTO["status"], notes?: string): Promise<QcInspectionDTO> {
+    const payload: Record<string, unknown> = { status };
+    if (notes !== undefined) payload.notes = notes;
+    const { data: r, error } = await getSupabaseAdmin().from("qc_inspections").update(payload).eq("id", id).select("*").single();
+    if (error) throw new AppError("INTERNAL_ERROR", error.message);
+    return mapQcInspection(r);
+  }
+
   async listTransfers(query: PaginatedQuery): Promise<PaginatedResult<StockTransferDTO>> {
     const { page, pageSize, from, to } = pageRange(query);
     let req = getSupabaseAdmin().from("stock_transfers").select("*", { count: "exact" }).order("transfer_date", { ascending: false });
     if (query.search) req = req.or(`transfer_number.ilike.%${query.search}%,product_name.ilike.%${query.search}%`);
     const { data, count, error } = await req.range(from, to);
     if (error) throw new AppError("INTERNAL_ERROR", error.message);
-    return {
-      items: (data ?? []).map((r) => ({
-        id: r.id, transferNumber: r.transfer_number, transferDate: r.transfer_date,
-        fromLocation: r.from_location, toLocation: r.to_location,
-        productId: r.product_id, productCode: r.product_code, productName: r.product_name,
-        qty: Number(r.qty), picName: r.pic_name, notes: r.notes ?? undefined, status: r.status,
-      })),
-      total: count ?? 0, page, pageSize,
-    };
+    return { items: (data ?? []).map(mapTransfer), total: count ?? 0, page, pageSize };
+  }
+
+  async getTransferById(id: string): Promise<StockTransferDTO | null> {
+    const { data } = await getSupabaseAdmin().from("stock_transfers").select("*").eq("id", id).maybeSingle();
+    return data ? mapTransfer(data) : null;
   }
 
   async createTransfer(data: Omit<StockTransferDTO, "id">): Promise<StockTransferDTO> {
@@ -532,6 +730,14 @@ export class SupabaseOperationsRepository implements OperationsRepository {
     }).select("*").single();
     if (error) throw new AppError("INTERNAL_ERROR", error.message);
     return { ...data, id: r.id };
+  }
+
+  async updateTransferStatus(id: string, status: StockTransferDTO["status"], notes?: string): Promise<StockTransferDTO> {
+    const payload: Record<string, unknown> = { status };
+    if (notes !== undefined) payload.notes = notes;
+    const { data: r, error } = await getSupabaseAdmin().from("stock_transfers").update(payload).eq("id", id).select("*").single();
+    if (error) throw new AppError("INTERNAL_ERROR", error.message);
+    return mapTransfer(r);
   }
 }
 
@@ -587,6 +793,19 @@ export class SupabaseSalesAndFinanceRepository implements SalesAndFinanceReposit
     return mapSale(r);
   }
 
+  async cancelSale(saleId: string, notes?: string): Promise<SaleDTO> {
+    const payload: Record<string, unknown> = { status: "CANCELLED", order_status: "CANCELLED" };
+    if (notes !== undefined) payload.notes = notes;
+    const { data: r, error } = await getSupabaseAdmin()
+      .from("sales")
+      .update(payload)
+      .eq("id", saleId)
+      .select("*")
+      .single();
+    if (error) throw new AppError("INTERNAL_ERROR", error.message);
+    return mapSale(r);
+  }
+
   async listPayments(query: PaginatedQuery<{ channel?: SalesChannel }>): Promise<PaginatedResult<PaymentDTO>> {
     const { page, pageSize, from, to } = pageRange(query);
     let req = getSupabaseAdmin().from("payments").select("*", { count: "exact" }).order("payment_date", { ascending: false });
@@ -594,15 +813,12 @@ export class SupabaseSalesAndFinanceRepository implements SalesAndFinanceReposit
     if (query.filters?.channel) req = req.eq("channel", query.filters.channel);
     const { data, count, error } = await req.range(from, to);
     if (error) throw new AppError("INTERNAL_ERROR", error.message);
-    return {
-      items: (data ?? []).map((r) => ({
-        id: r.id, paymentNumber: r.payment_number, paymentDate: r.payment_date,
-        saleId: r.sale_id, invoiceNumber: r.invoice_number, customerName: r.customer_name,
-        channel: r.channel, amount: Number(r.amount), method: r.method,
-        notes: r.notes ?? undefined, recordedByName: r.recorded_by_name,
-      })),
-      total: count ?? 0, page, pageSize,
-    };
+    return { items: (data ?? []).map(mapPayment), total: count ?? 0, page, pageSize };
+  }
+
+  async getPaymentById(id: string): Promise<PaymentDTO | null> {
+    const { data } = await getSupabaseAdmin().from("payments").select("*").eq("id", id).maybeSingle();
+    return data ? mapPayment(data) : null;
   }
 
   async createPayment(data: Omit<PaymentDTO, "id">): Promise<PaymentDTO> {
@@ -617,13 +833,20 @@ export class SupabaseSalesAndFinanceRepository implements SalesAndFinanceReposit
     return { ...data, id: r.id };
   }
 
+  async deletePayment(id: string): Promise<void> {
+    const { error } = await getSupabaseAdmin().from("payments").delete().eq("id", id);
+    if (error) throw new AppError("INTERNAL_ERROR", error.message);
+  }
+
   async listMonthlySalaries(): Promise<MonthlySalaryDTO[]> {
     const { data, error } = await getSupabaseAdmin().from("monthly_salaries").select("*").order("month_key", { ascending: false });
     if (error) throw new AppError("INTERNAL_ERROR", error.message);
-    return (data ?? []).map((r) => ({
-      id: r.id, monthKey: r.month_key, paymentDate: r.payment_date ?? (r.updated_at ? String(r.updated_at).slice(0, 10) : `${r.month_key}-01`), totalAmount: Number(r.total_amount),
-      notes: r.notes ?? undefined, updatedAt: r.updated_at, recordedByName: r.recorded_by_name,
-    }));
+    return (data ?? []).map(mapSalary);
+  }
+
+  async getMonthlySalaryById(id: string): Promise<MonthlySalaryDTO | null> {
+    const { data } = await getSupabaseAdmin().from("monthly_salaries").select("*").eq("id", id).maybeSingle();
+    return data ? mapSalary(data) : null;
   }
 
   async upsertMonthlySalary(data: Omit<MonthlySalaryDTO, "id">): Promise<MonthlySalaryDTO> {
@@ -636,7 +859,97 @@ export class SupabaseSalesAndFinanceRepository implements SalesAndFinanceReposit
       recorded_by_name: data.recordedByName,
     }, { onConflict: "month_key" }).select("*").single();
     if (error) throw new AppError("INTERNAL_ERROR", error.message);
-    return { id: r.id, monthKey: r.month_key, paymentDate: r.payment_date ?? (r.updated_at ? String(r.updated_at).slice(0, 10) : `${r.month_key}-01`), totalAmount: Number(r.total_amount), notes: r.notes ?? undefined, updatedAt: r.updated_at, recordedByName: r.recorded_by_name };
+    return mapSalary(r);
+  }
+
+  async deleteMonthlySalary(id: string): Promise<void> {
+    const { error } = await getSupabaseAdmin().from("monthly_salaries").delete().eq("id", id);
+    if (error) throw new AppError("INTERNAL_ERROR", error.message);
+  }
+
+  async listCancellationRequests(query: PaginatedQuery<{ status?: CancellationRequestStatus; channel?: "ONLINE_A" | "ONLINE_B" }>): Promise<PaginatedResult<CancellationRequestDTO>> {
+    const { page, pageSize, from, to } = pageRange(query);
+    let req = getSupabaseAdmin().from("cancellation_requests").select("*", { count: "exact" }).order("requested_at", { ascending: false });
+    if (query.search) {
+      const s = sanitizeOrFilter(query.search);
+      if (s) {
+        req = req.or(`invoice_number.ilike.%${s}%,customer_name.ilike.%${s}%,items_summary.ilike.%${s}%,reason.ilike.%${s}%`);
+      }
+    }
+    if (query.filters?.status) req = req.eq("status", query.filters.status);
+    if (query.filters?.channel) req = req.eq("channel", query.filters.channel);
+    const { data, count, error } = await req.range(from, to);
+    if (error) throw new AppError("INTERNAL_ERROR", error.message);
+    return { items: (data ?? []).map(mapCancellationRequest), total: count ?? 0, page, pageSize };
+  }
+
+  async getCancellationRequestById(id: string): Promise<CancellationRequestDTO | null> {
+    const { data } = await getSupabaseAdmin().from("cancellation_requests").select("*").eq("id", id).maybeSingle();
+    return data ? mapCancellationRequest(data) : null;
+  }
+
+  async findPendingCancellationBySaleId(saleId: string): Promise<CancellationRequestDTO | null> {
+    const { data } = await getSupabaseAdmin()
+      .from("cancellation_requests")
+      .select("*")
+      .eq("sale_id", saleId)
+      .eq("status", "PENDING")
+      .maybeSingle();
+    return data ? mapCancellationRequest(data) : null;
+  }
+
+  async createCancellationRequest(data: Omit<CancellationRequestDTO, "id">): Promise<CancellationRequestDTO> {
+    const { data: r, error } = await getSupabaseAdmin().from("cancellation_requests").insert({
+      sale_id: data.saleId,
+      invoice_number: data.invoiceNumber,
+      channel: data.channel,
+      customer_name: data.customerName,
+      marketplace_order_ref: data.marketplaceOrderRef ?? null,
+      items_summary: data.itemsSummary,
+      total_qty: data.totalQty,
+      reason: data.reason,
+      status: data.status,
+      requested_by_id: data.requestedById,
+      requested_by_name: data.requestedByName,
+      requested_by_role: data.requestedByRole,
+      requested_at: data.requestedAt,
+    }).select("*").single();
+    if (error) {
+      if (error.code === "23505") {
+        throw new AppError("INVALID_STATE", "Pengajuan pembatalan untuk faktur ini masih menunggu persetujuan.");
+      }
+      throw new AppError("INTERNAL_ERROR", error.message);
+    }
+    return mapCancellationRequest(r);
+  }
+
+  async resolveCancellationRequest(id: string, data: {
+    status: "APPROVED" | "REJECTED";
+    resolvedById: string;
+    resolvedByName: string;
+    resolvedByRole: "BOSS" | "ADMIN_GUDANG";
+    resolutionNotes?: string;
+    resolvedAt: string;
+  }): Promise<CancellationRequestDTO> {
+    const { data: r, error } = await getSupabaseAdmin()
+      .from("cancellation_requests")
+      .update({
+        status: data.status,
+        resolved_by_id: data.resolvedById,
+        resolved_by_name: data.resolvedByName,
+        resolved_by_role: data.resolvedByRole,
+        resolution_notes: data.resolutionNotes ?? null,
+        resolved_at: data.resolvedAt,
+      })
+      .eq("id", id)
+      .eq("status", "PENDING")
+      .select("*")
+      .maybeSingle();
+    if (error) throw new AppError("INTERNAL_ERROR", error.message);
+    if (!r) {
+      throw new AppError("INVALID_STATE", "Pengajuan pembatalan tidak ditemukan atau sudah diproses sebelumnya.");
+    }
+    return mapCancellationRequest(r);
   }
 }
 
