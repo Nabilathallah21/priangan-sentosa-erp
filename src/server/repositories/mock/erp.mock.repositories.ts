@@ -4,10 +4,10 @@ import {
   SalesAndFinanceRepository, AuditLogRepository
 } from "../contracts/erp.repositories";
 import {
-  ProductMasterDTO, MaterialMasterDTO, SupplierDTO, CustomerDTO, QcDefectCategoryDTO,
+  ProductMasterDTO, MaterialMasterDTO, SupplierDTO, CustomerDTO, QcDefectCategoryDTO, MarketplaceCategoryDTO,
   StockBalanceDTO, InventoryMovementDTO, MaterialReceiptDTO, ProductionOrderDTO,
   QcInspectionDTO, StockTransferDTO, SaleDTO, PaymentDTO, MonthlySalaryDTO,
-  AuditLogDTO, StockLocationCode, SalesChannel, CancellationRequestDTO, CancellationRequestStatus
+  AuditLogDTO, StockLocationCode, SalesChannel, CancellationRequestDTO, CancellationRequestStatus, StockRequestDTO, StockRequestStatus
 } from "@/types/dto";
 import { PaginatedQuery, PaginatedResult } from "@/types/pagination";
 import { getMockStore, simulateMockNetwork } from "@/mocks/store";
@@ -25,6 +25,7 @@ function genId(prefix: string): string {
   return `${prefix}-${Date.now()}-${Math.floor(Math.random() * 9000 + 1000)}`;
 }
 
+const mockStockRequests: StockRequestDTO[] = [];
 const mockCancellationRequests: CancellationRequestDTO[] = [];
 
 export class MockMasterDataRepository implements MasterDataRepository {
@@ -198,6 +199,38 @@ export class MockMasterDataRepository implements MasterDataRepository {
     await simulateMockNetwork();
     const list = getMockStore().qcDefectCategories;
     const idx = list.findIndex((q) => q.id === id);
+    if (idx !== -1) list.splice(idx, 1);
+  }
+
+  async listMarketplaceCategories(): Promise<MarketplaceCategoryDTO[]> {
+    await simulateMockNetwork();
+    return [...getMockStore().marketplaceCategories];
+  }
+
+  async createMarketplaceCategory(name: string): Promise<MarketplaceCategoryDTO> {
+    await simulateMockNetwork();
+    const cleanName = name.trim();
+    const exists = getMockStore().marketplaceCategories.some(
+      (m) => m.name.trim().toLowerCase() === cleanName.toLowerCase()
+    );
+    if (exists) throw new AppError("VALIDATION_ERROR", `Marketplace '${cleanName}' sudah ada.`);
+    const item: MarketplaceCategoryDTO = { id: genId("mkt"), name: cleanName, isActive: true };
+    getMockStore().marketplaceCategories.push(item);
+    return item;
+  }
+
+  async toggleMarketplaceCategory(id: string, isActive: boolean): Promise<MarketplaceCategoryDTO> {
+    await simulateMockNetwork();
+    const found = getMockStore().marketplaceCategories.find((m) => m.id === id);
+    if (!found) throw new AppError("NOT_FOUND", "Jenis marketplace tidak ditemukan.");
+    found.isActive = isActive;
+    return found;
+  }
+
+  async deleteMarketplaceCategory(id: string): Promise<void> {
+    await simulateMockNetwork();
+    const list = getMockStore().marketplaceCategories;
+    const idx = list.findIndex((m) => m.id === id);
     if (idx !== -1) list.splice(idx, 1);
   }
 }
@@ -555,6 +588,58 @@ export class MockSalesAndFinanceRepository implements SalesAndFinanceRepository 
   }): Promise<CancellationRequestDTO> {
     const found = mockCancellationRequests.find((r) => r.id === id && r.status === "PENDING");
     if (!found) throw new AppError("INVALID_STATE", "Pengajuan pembatalan tidak ditemukan atau sudah diproses sebelumnya.");
+    Object.assign(found, data);
+    return { ...found };
+  }
+
+  async listStockRequests(query: PaginatedQuery<{ status?: StockRequestStatus; channel?: "ONLINE_A" | "ONLINE_B" }>): Promise<PaginatedResult<StockRequestDTO>> {
+    await simulateMockNetwork();
+    let rows = [...mockStockRequests];
+    if (query.filters?.status) rows = rows.filter((r) => r.status === query.filters?.status);
+    if (query.filters?.channel) rows = rows.filter((r) => r.channel === query.filters?.channel);
+    if (query.search) {
+      const q = query.search.toLowerCase();
+      rows = rows.filter((r) =>
+        r.productCode.toLowerCase().includes(q) ||
+        r.productName.toLowerCase().includes(q) ||
+        r.requestedByName.toLowerCase().includes(q) ||
+        (r.note ?? "").toLowerCase().includes(q)
+      );
+    }
+    return paginate(rows, query);
+  }
+
+  async getStockRequestById(id: string): Promise<StockRequestDTO | null> {
+    await simulateMockNetwork();
+    return mockStockRequests.find((r) => r.id === id) ?? null;
+  }
+
+  async findPendingStockRequest(channel: "ONLINE_A" | "ONLINE_B", productId: string): Promise<StockRequestDTO | null> {
+    await simulateMockNetwork();
+    return mockStockRequests.find((r) => r.channel === channel && r.productId === productId && r.status === "PENDING") ?? null;
+  }
+
+  async createStockRequest(data: Omit<StockRequestDTO, "id">): Promise<StockRequestDTO> {
+    await simulateMockNetwork();
+    if (mockStockRequests.some((r) => r.channel === data.channel && r.productId === data.productId && r.status === "PENDING")) {
+      throw new AppError("INVALID_STATE", "Pengajuan restock untuk produk ini masih menunggu tindak lanjut.");
+    }
+    const created: StockRequestDTO = { ...data, id: genId("sreq") };
+    mockStockRequests.unshift(created);
+    return { ...created };
+  }
+
+  async resolveStockRequest(id: string, data: {
+    status: "DONE" | "REJECTED";
+    resolvedById: string;
+    resolvedByName: string;
+    resolvedByRole: "BOSS" | "ADMIN_GUDANG";
+    resolutionNotes?: string;
+    resolvedAt: string;
+  }): Promise<StockRequestDTO> {
+    await simulateMockNetwork();
+    const found = mockStockRequests.find((r) => r.id === id && r.status === "PENDING");
+    if (!found) throw new AppError("INVALID_STATE", "Pengajuan restock tidak ditemukan atau sudah diproses sebelumnya.");
     Object.assign(found, data);
     return { ...found };
   }

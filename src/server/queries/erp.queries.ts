@@ -2,7 +2,7 @@ import "server-only";
 import { auth } from "@/lib/auth";
 import { requirePermission } from "@/lib/permissions";
 import { getContainer } from "@/server/container";
-import { SaleDTO, SalesChannel, StockLocationCode, CancellationRequestStatus } from "@/types/dto";
+import { SaleDTO, SalesChannel, StockLocationCode, CancellationRequestStatus, StockRequestStatus } from "@/types/dto";
 
 async function getSessionRole() {
   const session = await auth();
@@ -52,6 +52,12 @@ export async function queryQcDefectCategories() {
   const user = await getSessionRole();
   requirePermission(user?.role, "master_qc_defects", "view");
   return getContainer().masterRepository.listQcDefectCategories();
+}
+
+export async function queryMarketplaceCategories() {
+  const user = await getSessionRole();
+  requirePermission(user?.role, "master_marketplaces", "view");
+  return getContainer().masterRepository.listMarketplaceCategories();
 }
 
 export async function queryUsers(params: { page?: number; search?: string } = {}) {
@@ -258,4 +264,71 @@ export async function queryCancellationRequests(params: {
       ...(forcedChannel ? { channel: forcedChannel } : {}),
     },
   });
+}
+
+export async function queryStockRequests(params: {
+  page?: number;
+  search?: string;
+  status?: StockRequestStatus;
+  channel?: "ONLINE_A" | "ONLINE_B";
+} = {}) {
+  const user = await getSessionRole();
+  requirePermission(user?.role, "stock_request", "view");
+
+  const forcedChannel: "ONLINE_A" | "ONLINE_B" | undefined =
+    user?.role === "ADMIN_ONLINE_A" ? "ONLINE_A" :
+    user?.role === "ADMIN_ONLINE_B" ? "ONLINE_B" :
+    params.channel;
+
+  return getContainer().salesRepository.listStockRequests({
+    page: params.page ?? 1,
+    pageSize: 50,
+    search: params.search,
+    filters: {
+      ...(params.status ? { status: params.status } : {}),
+      ...(forcedChannel ? { channel: forcedChannel } : {}),
+    },
+  });
+}
+
+export async function queryOfflineInvoicePrintData(saleId: string) {
+  const user = await getSessionRole();
+  if (!user || (user.role !== "BOSS" && user.role !== "ADMIN_GUDANG")) {
+    return { status: "FORBIDDEN" as const };
+  }
+
+  const container = getContainer();
+  const sale = await container.salesRepository.getSaleById(saleId);
+  if (!sale) {
+    return { status: "NOT_FOUND" as const };
+  }
+  if (sale.channel !== "OFFLINE") {
+    return { status: "WRONG_CHANNEL" as const };
+  }
+
+  let customer = null;
+  if (sale.customerId) {
+    try {
+      const custRes = await queryCustomers({ page: 1, search: sale.customerName });
+      customer = custRes.items.find((c) => c.id === sale.customerId) ?? null;
+    } catch {
+      customer = null;
+    }
+  }
+
+  const payRes = await container.salesRepository.listPayments({
+    page: 1,
+    pageSize: 1000,
+    filters: { channel: "OFFLINE" },
+  });
+  const payments = payRes.items
+    .filter((p) => p.saleId === sale.id)
+    .sort((a, b) => a.paymentDate.localeCompare(b.paymentDate));
+
+  return {
+    status: "OK" as const,
+    sale,
+    customer,
+    payments,
+  };
 }

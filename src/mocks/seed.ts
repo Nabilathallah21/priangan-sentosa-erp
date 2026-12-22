@@ -1,7 +1,7 @@
 import bcrypt from "bcryptjs";
 import {
   UserDTO, ProductMasterDTO, MaterialMasterDTO, SupplierDTO, CustomerDTO,
-  QcDefectCategoryDTO, StockBalanceDTO, InventoryMovementDTO, MaterialReceiptDTO,
+  QcDefectCategoryDTO, MarketplaceCategoryDTO, StockBalanceDTO, InventoryMovementDTO, MaterialReceiptDTO,
   ProductionOrderDTO, QcInspectionDTO, StockTransferDTO, SaleDTO, PaymentDTO,
   MonthlySalaryDTO, AuditLogDTO
 } from "@/types/dto";
@@ -45,6 +45,12 @@ export function createInitialSeedData() {
   const customers: CustomerDTO[] = [
     { id: "cus-001", name: "Toko Oleh-Oleh Sari Rasa", contact: "0813-5566-7788", address: "Jl. HZ Mustofa No. 88, Tasikmalaya", creditLimit: 15000000, notes: "Pelanggan grosir rutin", isActive: true },
     { id: "cus-002", name: "Minimarket Berkah Jaya", contact: "0857-1122-3344", address: "Jl. Sutisna Senjaya No. 19, Tasikmalaya", creditLimit: 10000000, isActive: true },
+  ];
+
+  const marketplaceCategories: MarketplaceCategoryDTO[] = [
+    { id: "mkt-001", name: "Shopee", isActive: true },
+    { id: "mkt-002", name: "Tokopedia", isActive: true },
+    { id: "mkt-003", name: "TikTok Shop", isActive: true },
   ];
 
   const qcDefectCategories: QcDefectCategoryDTO[] = [
@@ -118,6 +124,7 @@ export function createInitialSeedData() {
     suppliers,
     customers,
     qcDefectCategories,
+    marketplaceCategories,
     stockBalances,
     movements,
     materialReceipts,

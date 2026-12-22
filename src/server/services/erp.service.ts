@@ -1,3 +1,4 @@
+import { formatLabel } from "@/lib/utils";
 import bcrypt from "bcryptjs";
 import "server-only";
 import { UnitOfWork } from "@/server/uow";
@@ -164,6 +165,31 @@ export class ErpService {
       newValue: name, createdAt: new Date().toISOString(),
     });
     return created;
+  }
+
+  async createMarketplaceCategory(actor: ActorContext, name: string) {
+    const cleanName = name.trim();
+    const created = await this.masterRepo.createMarketplaceCategory(cleanName);
+    await this.auditRepo.appendLog({
+      actorId: actor.userId, actorName: actor.userName, actorRole: actor.role,
+      module: "master_marketplaces", action: "CREATE_MARKETPLACE", entityId: created.id,
+      newValue: cleanName, createdAt: new Date().toISOString(),
+    });
+    return created;
+  }
+
+  async toggleMarketplaceCategory(actor: ActorContext, id: string, isActive: boolean) {
+    const existing = (await this.masterRepo.listMarketplaceCategories()).find((m) => m.id === id);
+    if (!existing) throw new AppError("NOT_FOUND", "Jenis marketplace tidak ditemukan.");
+    const updated = await this.masterRepo.toggleMarketplaceCategory(id, isActive);
+    await this.auditRepo.appendLog({
+      actorId: actor.userId, actorName: actor.userName, actorRole: actor.role,
+      module: "master_marketplaces", action: "TOGGLE_MARKETPLACE", entityId: id,
+      oldValue: `${existing.name} (${existing.isActive ? "Aktif" : "Nonaktif"})`,
+      newValue: `${updated.name} (${updated.isActive ? "Aktif" : "Nonaktif"})`,
+      createdAt: new Date().toISOString(),
+    });
+    return updated;
   }
 
   // --- SALDO AWAL STOK ---
@@ -534,7 +560,7 @@ export class ErpService {
       if (product.onlineChannel !== expectedChannel) {
         throw new AppError(
           "VALIDATION_ERROR",
-          `Produk ${product.code} terdaftar untuk kanal '${product.onlineChannel}', tidak dapat ditransfer ke ${input.toLocation}.`
+          `Produk ${product.code} terdaftar untuk gudang '${formatLabel(product.onlineChannel)}', tidak dapat ditransfer ke ${formatLabel(input.toLocation)}.`
         );
       }
 
@@ -601,13 +627,13 @@ export class ErpService {
   }) {
     // Penegakan isolasi kanal di server
     if (actor.role === "ADMIN_ONLINE_A" && input.channel !== "ONLINE_A") {
-      throw new AppError("FORBIDDEN", "Admin Online A hanya dapat mencatat transaksi kanal ONLINE_A.");
+      throw new AppError("FORBIDDEN", "Admin Online A hanya dapat mencatat transaksi Gudang Online A.");
     }
     if (actor.role === "ADMIN_ONLINE_B" && input.channel !== "ONLINE_B") {
-      throw new AppError("FORBIDDEN", "Admin Online B hanya dapat mencatat transaksi kanal ONLINE_B.");
+      throw new AppError("FORBIDDEN", "Admin Online B hanya dapat mencatat transaksi Gudang Online B.");
     }
     if (actor.role === "ADMIN_GUDANG" && input.channel !== "OFFLINE") {
-      throw new AppError("FORBIDDEN", "Admin Gudang hanya dapat mencatat transaksi kanal OFFLINE.");
+      throw new AppError("FORBIDDEN", "Admin Gudang hanya dapat mencatat transaksi penjualan offline.");
     }
     if (!Number.isInteger(input.qty) || input.qty <= 0) {
       throw new AppError("VALIDATION_ERROR", "Kuantitas penjualan harus bilangan bulat lebih dari 0.");
@@ -618,10 +644,21 @@ export class ErpService {
       if (!product || !product.isActive) throw new AppError("NOT_FOUND", "Produk tidak aktif.");
 
       if (input.channel === "ONLINE_A" && product.onlineChannel !== "ONLINE_A") {
-        throw new AppError("FORBIDDEN", "Produk ini bukan milik kanal Online A.");
+        throw new AppError("FORBIDDEN", "Produk ini bukan milik Gudang Online A.");
       }
       if (input.channel === "ONLINE_B" && product.onlineChannel !== "ONLINE_B") {
-        throw new AppError("FORBIDDEN", "Produk ini bukan milik kanal Online B.");
+        throw new AppError("FORBIDDEN", "Produk ini bukan milik Gudang Online B.");
+      }
+
+      if (input.channel === "ONLINE_A" || input.channel === "ONLINE_B") {
+        const marketplaces = await this.masterRepo.listMarketplaceCategories();
+        const activeMatch = marketplaces.find(
+          (m) => m.isActive && m.name.trim().toLowerCase() === input.customerName.trim().toLowerCase()
+        );
+        if (!activeMatch) {
+          throw new AppError("VALIDATION_ERROR", "Pilih jenis marketplace aktif yang terdaftar di Data Master Boss.");
+        }
+        input.customerName = activeMatch.name;
       }
 
       // Admin Online boleh override harga satuan menjadi harga bersih (tercatat di audit log)
@@ -651,7 +688,7 @@ export class ErpService {
       if (available < input.qty) {
         throw new AppError(
           "INSUFFICIENT_STOCK",
-          `Stok ${product.name} di ${stockLoc} tidak cukup (Tersedia: ${available} ${product.unit}).`
+          `Stok ${product.name} di ${formatLabel(stockLoc)} tidak cukup (Tersedia: ${available} ${product.unit}).`
         );
       }
 
@@ -737,13 +774,13 @@ export class ErpService {
       const sale = await this.salesRepo.getSaleById(input.saleId);
       if (!sale) throw new AppError("NOT_FOUND", "Faktur penjualan tidak ditemukan.");
       if (actor.role === "ADMIN_ONLINE_A" && sale.channel !== "ONLINE_A") {
-        throw new AppError("FORBIDDEN", "Admin Online A hanya dapat mencatat pembayaran kanal ONLINE_A.");
+        throw new AppError("FORBIDDEN", "Admin Online A hanya dapat mencatat pembayaran Gudang Online A.");
       }
       if (actor.role === "ADMIN_ONLINE_B" && sale.channel !== "ONLINE_B") {
-        throw new AppError("FORBIDDEN", "Admin Online B hanya dapat mencatat pembayaran kanal ONLINE_B.");
+        throw new AppError("FORBIDDEN", "Admin Online B hanya dapat mencatat pembayaran Gudang Online B.");
       }
       if (actor.role === "ADMIN_GUDANG" && sale.channel !== "OFFLINE") {
-        throw new AppError("FORBIDDEN", "Admin Gudang hanya dapat mencatat pembayaran kanal OFFLINE.");
+        throw new AppError("FORBIDDEN", "Admin Gudang hanya dapat mencatat pembayaran penjualan offline.");
       }
       if (sale.orderStatus === "CANCELLED") {
         throw new AppError("INVALID_STATE", "Tidak dapat mencatat pembayaran untuk faktur yang sudah dibatalkan.");
@@ -797,10 +834,10 @@ export class ErpService {
         throw new AppError("INVALID_STATE", "Pesanan yang sudah selesai hanya dapat diubah oleh Boss.");
       }
       if (actor.role === "ADMIN_ONLINE_A" && sale.channel !== "ONLINE_A") {
-        throw new AppError("FORBIDDEN", "Akses ditolak untuk pesanan kanal lain.");
+        throw new AppError("FORBIDDEN", "Akses ditolak untuk pesanan gudang lain.");
       }
       if (actor.role === "ADMIN_ONLINE_B" && sale.channel !== "ONLINE_B") {
-        throw new AppError("FORBIDDEN", "Akses ditolak untuk pesanan kanal lain.");
+        throw new AppError("FORBIDDEN", "Akses ditolak untuk pesanan gudang lain.");
       }
       return this.salesRepo.updateSaleOrderStatus(saleId, orderStatus, tx);
     });
@@ -975,6 +1012,20 @@ export class ErpService {
       module: "master_qc_defects", action: "DELETE_QC_DEFECT", entityId: id,
       oldValue: cat.name,
       newValue: reason?.trim() || "Hapus salah input kategori QC",
+      createdAt: new Date().toISOString(),
+    });
+    return { deleted: true, id };
+  }
+
+  async deleteMarketplaceCategory(actor: ActorContext, id: string, reason?: string) {
+    const cat = (await this.masterRepo.listMarketplaceCategories()).find((m) => m.id === id);
+    if (!cat) throw new AppError("NOT_FOUND", "Jenis marketplace tidak ditemukan.");
+    await this.masterRepo.deleteMarketplaceCategory(id);
+    await this.auditRepo.appendLog({
+      actorId: actor.userId, actorName: actor.userName, actorRole: actor.role,
+      module: "master_marketplaces", action: "DELETE_MARKETPLACE", entityId: id,
+      oldValue: cat.name,
+      newValue: reason?.trim() || "Hapus jenis marketplace",
       createdAt: new Date().toISOString(),
     });
     return { deleted: true, id };
@@ -1527,10 +1578,10 @@ export class ErpService {
     const sale = await this.salesRepo.getSaleById(input.saleId);
     if (!sale) throw new AppError("NOT_FOUND", "Faktur penjualan tidak ditemukan.");
     if (actor.role === "ADMIN_ONLINE_A" && sale.channel !== "ONLINE_A") {
-      throw new AppError("FORBIDDEN", "Anda hanya dapat mengajukan pembatalan untuk kanal ONLINE_A.");
+      throw new AppError("FORBIDDEN", "Anda hanya dapat mengajukan pembatalan untuk Gudang Online A.");
     }
     if (actor.role === "ADMIN_ONLINE_B" && sale.channel !== "ONLINE_B") {
-      throw new AppError("FORBIDDEN", "Anda hanya dapat mengajukan pembatalan untuk kanal ONLINE_B.");
+      throw new AppError("FORBIDDEN", "Anda hanya dapat mengajukan pembatalan untuk Gudang Online B.");
     }
     if (sale.channel !== "ONLINE_A" && sale.channel !== "ONLINE_B") {
       throw new AppError("INVALID_STATE", "Pengajuan pembatalan hanya berlaku untuk transaksi online.");
@@ -1571,6 +1622,102 @@ export class ErpService {
       createdAt: new Date().toISOString(),
     });
     return created;
+  }
+
+  async requestStockRestock(actor: ActorContext, input: {
+    productId: string;
+    note?: string;
+  }) {
+    if (actor.role !== "ADMIN_ONLINE_A" && actor.role !== "ADMIN_ONLINE_B") {
+      throw new AppError("FORBIDDEN", "Hanya Admin Online A atau Online B yang dapat mengajukan restock.");
+    }
+    const channel: "ONLINE_A" | "ONLINE_B" = actor.role === "ADMIN_ONLINE_A" ? "ONLINE_A" : "ONLINE_B";
+    const locationCode: "STOK_ONLINE_A" | "STOK_ONLINE_B" =
+      channel === "ONLINE_A" ? "STOK_ONLINE_A" : "STOK_ONLINE_B";
+
+    const product = await this.masterRepo.getProductById(input.productId);
+    if (!product || !product.isActive) {
+      throw new AppError("NOT_FOUND", "Produk tidak ditemukan atau tidak aktif.");
+    }
+    if (product.onlineChannel !== channel) {
+      throw new AppError("FORBIDDEN", "Produk ini bukan milik gudang online Anda.");
+    }
+
+    const existing = await this.salesRepo.findPendingStockRequest(channel, product.id);
+    if (existing) {
+      throw new AppError("INVALID_STATE", `Pengajuan restock untuk ${product.name} masih menunggu tindak lanjut.`);
+    }
+
+    const bal = await this.invRepo.getBalance("PRODUCT", product.id, locationCode);
+    const currentQty = bal?.availableQty ?? 0;
+    const minStock = bal?.minStock ?? Math.floor(product.minStock / 2);
+    const cleanNote = input.note?.trim() || undefined;
+
+    const created = await this.salesRepo.createStockRequest({
+      channel,
+      locationCode,
+      productId: product.id,
+      productCode: product.code,
+      productName: product.name,
+      unit: product.unit,
+      currentQty,
+      minStock,
+      note: cleanNote,
+      status: "PENDING",
+      requestedById: actor.userId,
+      requestedByName: actor.userName,
+      requestedByRole: actor.role,
+      requestedAt: new Date().toISOString(),
+    });
+
+    await this.auditRepo.appendLog({
+      actorId: actor.userId, actorName: actor.userName, actorRole: actor.role,
+      module: "stock_request", action: "REQUEST_RESTOCK", entityId: product.id,
+      oldValue: `${product.code} - ${product.name} (${channel}) sisa ${currentQty} ${product.unit}`,
+      newValue: cleanNote || "Ajukan restock stok tipis",
+      createdAt: new Date().toISOString(),
+    });
+
+    return created;
+  }
+
+  async resolveStockRequest(actor: ActorContext, input: {
+    requestId: string;
+    decision: "DONE" | "REJECTED";
+    resolutionNotes?: string;
+  }) {
+    if (actor.role !== "BOSS" && actor.role !== "ADMIN_GUDANG") {
+      throw new AppError("FORBIDDEN", "Hanya Boss atau Admin Gudang yang dapat menindaklanjuti pengajuan restock.");
+    }
+    const resolvedByRole: "BOSS" | "ADMIN_GUDANG" = actor.role;
+
+    const req = await this.salesRepo.getStockRequestById(input.requestId);
+    if (!req) throw new AppError("NOT_FOUND", "Pengajuan restock tidak ditemukan.");
+    if (req.status !== "PENDING") {
+      throw new AppError("INVALID_STATE", "Pengajuan restock ini sudah diproses sebelumnya.");
+    }
+
+    const cleanNotes = input.resolutionNotes?.trim() || undefined;
+    const resolved = await this.salesRepo.resolveStockRequest(req.id, {
+      status: input.decision,
+      resolvedById: actor.userId,
+      resolvedByName: actor.userName,
+      resolvedByRole,
+      resolutionNotes: cleanNotes,
+      resolvedAt: new Date().toISOString(),
+    });
+
+    await this.auditRepo.appendLog({
+      actorId: actor.userId, actorName: actor.userName, actorRole: actor.role,
+      module: "stock_request",
+      action: input.decision === "DONE" ? "COMPLETE_STOCK_REQUEST" : "REJECT_STOCK_REQUEST",
+      entityId: req.productId,
+      oldValue: `${req.productCode} (${req.channel}) - pengaju: ${req.requestedByName}`,
+      newValue: `Status: ${input.decision}${cleanNotes ? ` | ${cleanNotes}` : ""}`,
+      createdAt: new Date().toISOString(),
+    });
+
+    return resolved;
   }
 
   async resolveCancellationRequest(actor: ActorContext, input: {
@@ -1641,7 +1788,7 @@ export class ErpService {
       const payment = await this.salesRepo.getPaymentById(id);
       if (!payment) throw new AppError("NOT_FOUND", "Data pembayaran tidak ditemukan.");
       if (actor.role === "ADMIN_GUDANG" && payment.channel !== "OFFLINE") {
-        throw new AppError("FORBIDDEN", "Admin Gudang hanya dapat menghapus pembayaran kanal OFFLINE.");
+        throw new AppError("FORBIDDEN", "Admin Gudang hanya dapat menghapus pembayaran penjualan offline.");
       }
 
       await this.salesRepo.deletePayment(payment.id, tx);

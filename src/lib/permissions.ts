@@ -3,9 +3,9 @@ import { AppError } from "./errors";
 
 export type ErpModule =
   | "dashboard" | "master_products" | "master_materials" | "master_suppliers"
-  | "master_customers" | "master_qc_defects" | "master_users" | "opening_balance"
+  | "master_customers" | "master_qc_defects" | "master_marketplaces" | "master_users" | "opening_balance"
   | "inventory" | "material_receipt" | "material_issue" | "production"
-  | "quality_control" | "stock_transfer" | "offline_sales" | "online_sales"
+  | "quality_control" | "stock_transfer" | "stock_request" | "offline_sales" | "online_sales"
   | "payments" | "receivables" | "expenses" | "reports" | "audit_log";
 
 export type PermissionAction =
@@ -28,6 +28,7 @@ export const PERMISSION_MATRIX: PermissionMatrix = {
     master_suppliers: ["view", "create", "update", "cancel"],
     master_customers: ["view", "create", "update", "cancel"],
     master_qc_defects: ["view", "create", "update", "cancel"],
+    master_marketplaces: ["view", "create", "update", "cancel"],
     master_users: ["view", "create", "update", "cancel"],
     opening_balance: ["view", "create", "post", "cancel"],
     inventory: ["view", "create", "post", "cancel", "export"],
@@ -36,6 +37,7 @@ export const PERMISSION_MATRIX: PermissionMatrix = {
     production: ["view", "create", "post", "cancel"],
     quality_control: ["view", "create", "approve", "cancel"],
     stock_transfer: ["view", "create", "post", "cancel"],
+    stock_request: ["view", "approve"],
     offline_sales: ["view", "create", "post", "cancel", "export"],
     online_sales: ["view", "create", "post", "cancel", "approve", "export"],
     payments: ["view", "create", "cancel"],
@@ -51,6 +53,7 @@ export const PERMISSION_MATRIX: PermissionMatrix = {
     master_suppliers: ["view"],
     master_customers: ["view", "create", "update", "cancel"],
     master_qc_defects: ["view"],
+    master_marketplaces: ["view"],
     opening_balance: ["view", "create", "post", "cancel"],
     inventory: ["view", "create", "post", "cancel", "export"],
     material_receipt: ["view", "create", "post", "cancel"],
@@ -58,6 +61,7 @@ export const PERMISSION_MATRIX: PermissionMatrix = {
     production: ["view", "create", "post", "cancel"],
     quality_control: ["view"],
     stock_transfer: ["view", "create", "post", "cancel"],
+    stock_request: ["view", "approve"],
     offline_sales: ["view", "create", "post", "cancel", "export"],
     online_sales: ["view", "approve"],
     payments: ["view", "create", "cancel"],
@@ -65,6 +69,8 @@ export const PERMISSION_MATRIX: PermissionMatrix = {
     reports: ["view", "export"],
   },
   ADMIN_ONLINE_A: {
+    master_marketplaces: ["view"],
+    stock_request: ["view", "create"],
     dashboard: ["view"],
     master_products: ["view"],
     inventory: ["view"],
@@ -73,6 +79,8 @@ export const PERMISSION_MATRIX: PermissionMatrix = {
     reports: ["view"],
   },
   ADMIN_ONLINE_B: {
+    master_marketplaces: ["view"],
+    stock_request: ["view", "create"],
     dashboard: ["view"],
     master_products: ["view"],
     inventory: ["view"],

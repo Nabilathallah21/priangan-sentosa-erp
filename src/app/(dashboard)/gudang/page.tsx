@@ -10,7 +10,7 @@ export default async function GudangDashboardPage() {
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-bold text-[#1F2937]">Dashboard Pabrik &amp; Gudang</h1>
-        <p className="text-sm text-[#6B7280]">Kontrol stok bahan, produksi, transfer kanal online, dan penjualan offline.</p>
+        <p className="text-sm text-[#6B7280]">Kontrol stok bahan, produksi, transfer gudang online, dan penjualan offline.</p>
       </div>
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <StatCard title="Bahan Baku & Pelengkap" value={`${s.totalRawMaterialStock + s.totalAuxMaterialStock} Unit`} icon={Warehouse} tone="blue" />

@@ -11,7 +11,7 @@ import {
   productSchema, materialSchema, supplierSchema, customerSchema,
   openingBalanceSchema, materialReceiptSchema, productionSchema,
   qcSchema, stockTransferSchema, saleSchema, paymentSchema, monthlySalarySchema,
-  cancelDocumentSchema, deleteEntitySchema, requestOnlineCancellationSchema, resolveCancellationRequestSchema
+  cancelDocumentSchema, deleteEntitySchema, requestOnlineCancellationSchema, resolveCancellationRequestSchema, requestStockRestockSchema, resolveStockRequestSchema
 } from "@/lib/validations/erp.schema";
 
 const entityIdSchema = z.string().trim().min(1, "ID tidak valid.").max(100, "ID tidak valid.");
@@ -21,6 +21,15 @@ const qcDefectNameSchema = z
   .trim()
   .min(3, "Nama kategori cacat minimal 3 karakter.")
   .max(100, "Nama kategori cacat maksimal 100 karakter.");
+const marketplaceNameSchema = z
+  .string()
+  .trim()
+  .min(2, "Nama marketplace minimal 2 karakter.")
+  .max(60, "Nama marketplace maksimal 60 karakter.");
+const toggleMarketplaceSchema = z.object({
+  id: entityIdSchema,
+  isActive: booleanSchema,
+});
 const onlineOrderStatusSchema = z.enum(["PENDING", "PACKED", "SHIPPED", "COMPLETED", "CANCELLED"]);
 const createUserActionSchema = z.object({
   name: z
@@ -155,6 +164,46 @@ export async function createQcDefectAction(name: string): Promise<ActionResult<u
     return toActionError(err);
   }
 }
+
+export async function createMarketplaceCategoryAction(name: string): Promise<ActionResult<unknown>> {
+  try {
+    const actor = await requireActor();
+    requirePermission(actor.role, "master_marketplaces", "create");
+    const parsed = marketplaceNameSchema.safeParse(name);
+    if (!parsed.success) {
+      throw new AppError("VALIDATION_ERROR", parsed.error.issues[0]?.message ?? "Nama marketplace tidak valid.");
+    }
+    const data = await getContainer().erpService.createMarketplaceCategory(actor, parsed.data);
+    revalidateAllErpPaths();
+    revalidatePath("/boss/master/marketplace");
+    revalidatePath("/online-a/transaksi");
+    revalidatePath("/online-b/transaksi");
+    return { ok: true, data };
+  } catch (err) {
+    return toActionError(err);
+  }
+}
+
+export async function toggleMarketplaceCategoryAction(raw: unknown): Promise<ActionResult<unknown>> {
+  try {
+    const actor = await requireActor();
+    requirePermission(actor.role, "master_marketplaces", "update");
+    const parsed = toggleMarketplaceSchema.safeParse(raw);
+    if (!parsed.success) {
+      throw new AppError("VALIDATION_ERROR", parsed.error.issues[0]?.message ?? "Data marketplace tidak valid.");
+    }
+    const data = await getContainer().erpService.toggleMarketplaceCategory(actor, parsed.data.id, parsed.data.isActive);
+    revalidateAllErpPaths();
+    revalidatePath("/boss/master/marketplace");
+    revalidatePath("/online-a/transaksi");
+    revalidatePath("/online-b/transaksi");
+    return { ok: true, data };
+  } catch (err) {
+    return toActionError(err);
+  }
+}
+
+
 
 export async function postOpeningBalanceAction(raw: unknown): Promise<ActionResult<unknown>> {
   try {
@@ -401,6 +450,7 @@ function revalidateAllErpPaths() {
     "/boss/master/supplier",
     "/boss/master/pelanggan",
     "/boss/master/kategori-qc",
+    "/boss/master/marketplace",
     "/boss/master/saldo-awal",
     "/boss/master/pengguna",
     "/boss/penerimaan-bahan",
@@ -514,6 +564,23 @@ export async function deleteQcDefectAction(raw: unknown): Promise<ActionResult<u
     if (!parsed.success) throw new AppError("VALIDATION_ERROR", parsed.error.issues[0]?.message ?? "Data tidak valid.");
     const data = await getContainer().erpService.deleteQcDefectCategory(actor, parsed.data.id, parsed.data.reason);
     revalidateAllErpPaths();
+    return { ok: true, data };
+  } catch (err) {
+    return toActionError(err);
+  }
+}
+
+export async function deleteMarketplaceCategoryAction(raw: unknown): Promise<ActionResult<unknown>> {
+  try {
+    const actor = await requireActor();
+    requirePermission(actor.role, "master_marketplaces", "cancel");
+    const parsed = deleteEntitySchema.safeParse(raw);
+    if (!parsed.success) throw new AppError("VALIDATION_ERROR", parsed.error.issues[0]?.message ?? "Data tidak valid.");
+    const data = await getContainer().erpService.deleteMarketplaceCategory(actor, parsed.data.id, parsed.data.reason);
+    revalidateAllErpPaths();
+    revalidatePath("/boss/master/marketplace");
+    revalidatePath("/online-a/transaksi");
+    revalidatePath("/online-b/transaksi");
     return { ok: true, data };
   } catch (err) {
     return toActionError(err);
@@ -635,6 +702,44 @@ export async function resolveCancellationRequestAction(raw: unknown): Promise<Ac
     if (!parsed.success) throw new AppError("VALIDATION_ERROR", parsed.error.issues[0]?.message ?? "Data keputusan tidak valid.");
     const data = await getContainer().erpService.resolveCancellationRequest(actor, parsed.data);
     revalidateAllErpPaths();
+    return { ok: true, data };
+  } catch (err) {
+    return toActionError(err);
+  }
+}
+
+export async function requestStockRestockAction(raw: unknown): Promise<ActionResult<unknown>> {
+  try {
+    const actor = await requireActor();
+    requirePermission(actor.role, "stock_request", "create");
+    const parsed = requestStockRestockSchema.safeParse(raw);
+    if (!parsed.success) throw new AppError("VALIDATION_ERROR", parsed.error.issues[0]?.message ?? "Data pengajuan restock tidak valid.");
+    const data = await getContainer().erpService.requestStockRestock(actor, parsed.data);
+    revalidatePath("/", "layout");
+    revalidatePath("/boss/stok");
+    revalidatePath("/gudang/stok");
+    revalidatePath("/gudang/transfer-online");
+    revalidatePath("/online-a/stok");
+    revalidatePath("/online-b/stok");
+    return { ok: true, data };
+  } catch (err) {
+    return toActionError(err);
+  }
+}
+
+export async function resolveStockRequestAction(raw: unknown): Promise<ActionResult<unknown>> {
+  try {
+    const actor = await requireActor();
+    requirePermission(actor.role, "stock_request", "approve");
+    const parsed = resolveStockRequestSchema.safeParse(raw);
+    if (!parsed.success) throw new AppError("VALIDATION_ERROR", parsed.error.issues[0]?.message ?? "Data tindak lanjut tidak valid.");
+    const data = await getContainer().erpService.resolveStockRequest(actor, parsed.data);
+    revalidatePath("/", "layout");
+    revalidatePath("/boss/stok");
+    revalidatePath("/gudang/stok");
+    revalidatePath("/gudang/transfer-online");
+    revalidatePath("/online-a/stok");
+    revalidatePath("/online-b/stok");
     return { ok: true, data };
   } catch (err) {
     return toActionError(err);

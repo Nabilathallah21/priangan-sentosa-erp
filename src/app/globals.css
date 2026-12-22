@@ -72,3 +72,17 @@
     color: #1F2937;
   }
 }
+
+@media print {
+  html,
+  body {
+    background: #FFFFFF !important;
+    color: #1F2937 !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+}

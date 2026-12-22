@@ -70,6 +70,12 @@ export interface QcDefectCategoryDTO {
   isActive: boolean;
 }
 
+export interface MarketplaceCategoryDTO {
+  id: string;
+  name: string;
+  isActive: boolean;
+}
+
 export interface StockBalanceDTO {
   id: string;
   itemType: "MATERIAL" | "PRODUCT";
@@ -270,6 +276,31 @@ export interface DashboardSummaryDTO {
   onlineBSalesTotal: number;
   totalReceivables: number;
   chartSeries: { label: string; masuk: number; keluar: number; penjualan: number }[];
+}
+
+export type StockRequestStatus = "PENDING" | "DONE" | "REJECTED";
+
+export interface StockRequestDTO {
+  id: string;
+  channel: "ONLINE_A" | "ONLINE_B";
+  locationCode: "STOK_ONLINE_A" | "STOK_ONLINE_B";
+  productId: string;
+  productCode: string;
+  productName: string;
+  unit: string;
+  currentQty: number;
+  minStock: number;
+  note?: string;
+  status: StockRequestStatus;
+  requestedById: string;
+  requestedByName: string;
+  requestedByRole: "ADMIN_ONLINE_A" | "ADMIN_ONLINE_B";
+  requestedAt: string;
+  resolvedById?: string;
+  resolvedByName?: string;
+  resolvedByRole?: "BOSS" | "ADMIN_GUDANG";
+  resolutionNotes?: string;
+  resolvedAt?: string;
 }
 
 export type CancellationRequestStatus = "PENDING" | "APPROVED" | "REJECTED";

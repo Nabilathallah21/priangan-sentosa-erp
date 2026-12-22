@@ -24,15 +24,15 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import {
   ProductMasterDTO, MaterialMasterDTO, SupplierDTO, CustomerDTO,
-  QcDefectCategoryDTO, StockBalanceDTO, InventoryMovementDTO,
+  QcDefectCategoryDTO, MarketplaceCategoryDTO, StockBalanceDTO, InventoryMovementDTO,
   MaterialReceiptDTO, ProductionOrderDTO, QcInspectionDTO,
   StockTransferDTO, SaleDTO, PaymentDTO, MonthlySalaryDTO,
   AuditLogDTO, ProfitReportRowDTO, UserDTO, SalesChannel,
-  CancellationRequestDTO
+  CancellationRequestDTO, StockRequestDTO
 } from "@/types/dto";
 import {
   createProductAction, toggleProductAction, createMaterialAction,
-  createSupplierAction, createCustomerAction, createQcDefectAction,
+  createSupplierAction, createCustomerAction, createQcDefectAction, createMarketplaceCategoryAction, toggleMarketplaceCategoryAction, deleteMarketplaceCategoryAction,
   postOpeningBalanceAction, postMaterialReceiptAction, postProductionAction,
   approveQcAction, postStockTransferAction, postSaleAction,
   recordPaymentAction, updateOnlineOrderStatusAction, saveMonthlySalaryAction,
@@ -42,9 +42,10 @@ import {
   cancelOpeningBalanceAction, cancelMaterialReceiptAction, cancelProductionAction,
   cancelQcInspectionAction, cancelStockTransferAction, cancelSaleAction,
   requestOnlineCancellationAction, resolveCancellationRequestAction,
-  deletePaymentAction, deleteMonthlySalaryAction
+  deletePaymentAction, deleteMonthlySalaryAction,
+  requestStockRestockAction, resolveStockRequestAction
 } from "@/server/actions/erp.actions";
-import { formatRupiah, formatTanggal, formatTanggalWaktu } from "@/lib/utils";
+import { formatRupiah, formatTanggal, formatTanggalWaktu, formatLabel } from "@/lib/utils";
 import { CurrencyInput } from "@/components/ui/currency-input";
 
 function getJakartaToday(): string {
@@ -97,10 +98,10 @@ export function CancellationRequestsPanel({
     },
     {
       accessorKey: "channel",
-      header: "Kanal",
+      header: "Gudang",
       cell: ({ row }) => (
         <Badge variant="outline" className="bg-[#E8EEF8] text-[#526D9B] border-none">
-          {row.original.channel}
+          {formatLabel(row.original.channel)}
         </Badge>
       ),
     },
@@ -234,7 +235,7 @@ export function CancellationRequestsPanel({
         }
         noteHint={
           decisionTarget?.decision === "APPROVED"
-            ? "Jika disetujui, status faktur menjadi CANCELLED dan stok barang otomatis kembali ke kanal asal melalui mutasi REVERSAL."
+            ? "Jika disetujui, status faktur menjadi Dibatalkan dan stok barang otomatis kembali ke gudang asal melalui mutasi Reversal."
             : "Faktur tetap aktif dan stok tidak berubah."
         }
         confirmLabel={decisionTarget?.decision === "APPROVED" ? "Setujui & Kembalikan Stok" : "Tolak Pengajuan"}
@@ -329,8 +330,8 @@ export function ProductMasterView({
     },
     {
       accessorKey: "onlineChannel",
-      header: "Kanal Online",
-      cell: ({ row }) => <Badge variant="outline" className="bg-[#E8EEF8] text-[#526D9B] border-none">{row.original.onlineChannel}</Badge>,
+      header: "Gudang Online",
+      cell: ({ row }) => <Badge variant="outline" className="bg-[#E8EEF8] text-[#526D9B] border-none">{formatLabel(row.original.onlineChannel)}</Badge>,
     },
     {
       accessorKey: "isActive",
@@ -399,7 +400,7 @@ export function ProductMasterView({
               <div><Label>Harga Default (Rp)</Label><CurrencyInput value={defaultPrice} onValueChange={(v) => setDefaultPrice(String(v))} required /></div>
               <div><Label>Stok Minimum</Label><Input type="number" value={minStock} onChange={(e) => setMinStock(e.target.value)} required /></div>
               <div>
-                <Label>Kanal Online</Label>
+                <Label>Gudang Online</Label>
                 <select value={onlineChannel} onChange={(e) => setOnlineChannel(e.target.value as "ONLINE_A" | "ONLINE_B" | "NONE")} className="w-full h-9 rounded-md border border-[#E5E7EB] bg-white px-3 text-sm">
                   <option value="ONLINE_A">ONLINE_A (Admin Online A)</option>
                   <option value="ONLINE_B">ONLINE_B (Admin Online B)</option>
@@ -869,7 +870,7 @@ export function OpeningBalanceView({
   const cols: ColumnDef<StockBalanceDTO>[] = [
     { accessorKey: "itemCode", header: "Kode" },
     { accessorKey: "itemName", header: "Item" },
-    { accessorKey: "locationCode", header: "Lokasi Gudang" },
+    { accessorKey: "locationCode", header: "Lokasi Gudang", cell: ({ row }) => formatLabel(row.original.locationCode) },
     { accessorKey: "physicalQty", header: "Stok Fisik" },
     { accessorKey: "availableQty", header: "Stok Tersedia" },
     { accessorKey: "unit", header: "Satuan" },
@@ -895,7 +896,7 @@ export function OpeningBalanceView({
     { accessorKey: "refNumber", header: "No. Referensi" },
     { accessorKey: "itemCode", header: "Kode" },
     { accessorKey: "itemName", header: "Item" },
-    { accessorKey: "locationCode", header: "Lokasi" },
+    { accessorKey: "locationCode", header: "Lokasi", cell: ({ row }) => formatLabel(row.original.locationCode) },
     {
       accessorKey: "qty",
       header: "Qty",
@@ -1623,6 +1624,161 @@ export function QcInspectionView({
 }
 
 // --- 8. STOK & MUTASI + TRANSFER STOK ONLINE ---
+export function StockRequestsPanel({
+  requests,
+  canResolve = false,
+  title = "Pengajuan Restock dari Gudang Online",
+}: {
+  requests: StockRequestDTO[];
+  canResolve?: boolean;
+  title?: string;
+}) {
+  const router = useRouter();
+  const [resolveTarget, setResolveTarget] = useState<{
+    req: StockRequestDTO;
+    decision: "DONE" | "REJECTED";
+  } | null>(null);
+
+  const cols: ColumnDef<StockRequestDTO>[] = [
+    { accessorKey: "requestedAt", header: "Waktu", cell: ({ row }) => formatTanggalWaktu(row.original.requestedAt) },
+    {
+      accessorKey: "channel",
+      header: "Gudang",
+      cell: ({ row }) => (
+        <Badge className="bg-[#EEF2F7] text-[#374151] border-none">
+          {row.original.channel === "ONLINE_A" ? "Online A" : "Online B"}
+        </Badge>
+      ),
+    },
+    {
+      id: "product",
+      header: "Produk",
+      cell: ({ row }) => (
+        <div>
+          <div className="font-medium text-[#1F2937]">{row.original.productCode} {"\u2014"} {row.original.productName}</div>
+          <div className="text-xs text-[#6B7280]">Sisa saat diajukan: {row.original.currentQty} {row.original.unit}</div>
+        </div>
+      ),
+    },
+    {
+      accessorKey: "note",
+      header: "Catatan",
+      cell: ({ row }) => row.original.note || "-",
+    },
+    { accessorKey: "requestedByName", header: "Diajukan Oleh" },
+    {
+      accessorKey: "status",
+      header: "Status",
+      cell: ({ row }) => {
+        if (row.original.status === "PENDING") {
+          return <Badge className="bg-[#F5E7D4] text-[#C28B50] border-none">Menunggu</Badge>;
+        }
+        if (row.original.status === "DONE") {
+          return <Badge className="bg-[#DDEBE3] text-[#638773] border-none">Selesai</Badge>;
+        }
+        return <Badge className="bg-[#F4DFDF] text-[#BB6D70] border-none">Ditutup</Badge>;
+      },
+    },
+    {
+      id: "resolution",
+      header: "Tindak Lanjut",
+      cell: ({ row }) =>
+        row.original.resolvedByName ? (
+          <div className="text-xs text-[#4B5563]">
+            <div className="font-medium">{row.original.resolvedByName}</div>
+            {row.original.resolutionNotes && <div className="text-[#6B7280]">{row.original.resolutionNotes}</div>}
+          </div>
+        ) : "-",
+    },
+    ...(canResolve
+      ? [{
+          id: "actions",
+          header: "Aksi",
+          cell: ({ row }: { row: { original: StockRequestDTO } }) =>
+            row.original.status === "PENDING" ? (
+              <div className="flex items-center gap-2">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="border-[#638773] text-[#638773] hover:bg-[#DDEBE3]"
+                  onClick={() => setResolveTarget({ req: row.original, decision: "DONE" })}
+                >
+                  <CheckCircle2 className="mr-1 h-3.5 w-3.5" /> Selesai
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="border-[#BB6D70] text-[#BB6D70] hover:bg-[#F4DFDF]"
+                  onClick={() => setResolveTarget({ req: row.original, decision: "REJECTED" })}
+                >
+                  <XCircle className="mr-1 h-3.5 w-3.5" /> Tutup
+                </Button>
+              </div>
+            ) : (
+              <span className="text-xs text-[#9CA3AF]">Sudah diproses</span>
+            ),
+        }]
+      : []),
+  ];
+
+  return (
+    <div className="space-y-2">
+      <div className="flex items-center gap-2">
+        <h2 className="text-sm font-semibold text-[#1F2937]">{title}</h2>
+        {requests.some((r) => r.status === "PENDING") && (
+          <Badge className="bg-[#F4DFDF] text-[#BB6D70] border-none">
+            {requests.filter((r) => r.status === "PENDING").length} Menunggu
+          </Badge>
+        )}
+      </div>
+      <DataTable columns={cols} data={requests} total={requests.length} page={1} pageSize={20} />
+
+      <ReasonActionDialog
+        open={Boolean(resolveTarget)}
+        title={
+          resolveTarget?.decision === "DONE"
+            ? `Tandai Selesai: ${resolveTarget.req.productCode}?`
+            : `Tutup Pengajuan: ${resolveTarget?.req.productCode ?? ""}?`
+        }
+        description={
+          resolveTarget
+            ? `${resolveTarget.req.productName} (${resolveTarget.req.channel === "ONLINE_A" ? "Online A" : "Online B"}) - diajukan oleh ${resolveTarget.req.requestedByName}.`
+            : ""
+        }
+        noteHint={
+          resolveTarget?.decision === "DONE"
+            ? "Tidak mengubah stok otomatis. Transfer tetap bebas dilakukan sesuai stok gudang yang tersedia."
+            : "Gunakan jika stok belum bisa dikirim atau pengajuan dibatalkan."
+        }
+        confirmLabel={resolveTarget?.decision === "DONE" ? "Tandai Selesai" : "Tutup Pengajuan"}
+        confirmVariant={resolveTarget?.decision === "DONE" ? "primary" : undefined}
+        requireReason={false}
+        reasonLabel="Catatan (opsional)"
+        onClose={() => setResolveTarget(null)}
+        onConfirm={async (reason) => {
+          if (!resolveTarget) return false;
+          const res = await resolveStockRequestAction({
+            requestId: resolveTarget.req.id,
+            decision: resolveTarget.decision,
+            resolutionNotes: reason?.trim() || undefined,
+          });
+          if (!res.ok) {
+            toast.error(res.error.message);
+            return false;
+          }
+          toast.success(
+            resolveTarget.decision === "DONE"
+              ? "Pengajuan restock ditandai selesai."
+              : "Pengajuan restock ditutup."
+          );
+          router.refresh();
+          return true;
+        }}
+      />
+    </div>
+  );
+}
+
 export function StockAndTransferView({
   balances,
   movements,
@@ -1630,6 +1786,9 @@ export function StockAndTransferView({
   products,
   canTransfer,
   canCancelTransfer = false,
+  stockRequests,
+  canRequestStock = false,
+  canResolveStockRequest = false,
 }: {
   balances: StockBalanceDTO[];
   movements: InventoryMovementDTO[];
@@ -1637,6 +1796,9 @@ export function StockAndTransferView({
   products: ProductMasterDTO[];
   canTransfer: boolean;
   canCancelTransfer?: boolean;
+  stockRequests?: StockRequestDTO[];
+  canRequestStock?: boolean;
+  canResolveStockRequest?: boolean;
 }) {
   const router = useRouter();
   const [transferDate, setTransferDate] = useState(getJakartaToday());
@@ -1644,19 +1806,23 @@ export function StockAndTransferView({
   const [productId, setProductId] = useState(products[0]?.id ?? "");
   const [qty, setQty] = useState("25");
   const [cancelTarget, setCancelTarget] = useState<StockTransferDTO | null>(null);
+  const [restockTarget, setRestockTarget] = useState<StockBalanceDTO | null>(null);
+  const pendingRestockProductIds = new Set(
+    (stockRequests ?? []).filter((r) => r.status === "PENDING").map((r) => r.productId)
+  );
 
   async function handleTransfer(e: React.FormEvent) {
     e.preventDefault();
     const res = await postStockTransferAction({ transferDate, toLocation, productId, qty: Number(qty) });
     if (!res.ok) return toast.error(res.error.message);
-    toast.success("Transfer stok ke kanal online berhasil secara atomik.");
+    toast.success("Transfer stok ke gudang online berhasil.");
     router.refresh();
   }
 
   const balCols: ColumnDef<StockBalanceDTO>[] = [
     { accessorKey: "itemCode", header: "Kode" },
     { accessorKey: "itemName", header: "Nama Barang" },
-    { accessorKey: "locationCode", header: "Lokasi" },
+    { accessorKey: "locationCode", header: "Lokasi", cell: ({ row }) => formatLabel(row.original.locationCode) },
     { accessorKey: "availableQty", header: "Tersedia", cell: ({ row }) => <span className="font-semibold">{row.original.availableQty} {row.original.unit}</span> },
     {
       id: "alert",
@@ -1671,14 +1837,46 @@ export function StockAndTransferView({
           : <Badge className="bg-[#DDEBE3] text-[#638773] border-none">Aman</Badge>;
       },
     },
+    ...(canRequestStock
+      ? [{
+          id: "restock",
+          header: "Aksi",
+          cell: ({ row }: { row: { original: StockBalanceDTO } }) => {
+            if (
+              row.original.itemType !== "PRODUCT" ||
+              (row.original.locationCode !== "STOK_ONLINE_A" &&
+                row.original.locationCode !== "STOK_ONLINE_B")
+            ) {
+              return <span className="text-xs text-[#9CA3AF]">-</span>;
+            }
+            if (pendingRestockProductIds.has(row.original.itemId)) {
+              return (
+                <Badge className="bg-[#F5E7D4] text-[#C28B50] border-none">
+                  Menunggu Restock
+                </Badge>
+              );
+            }
+            return (
+              <Button
+                size="sm"
+                variant="outline"
+                className="border-[#526D9B] text-[#526D9B] hover:bg-[#EFF4FB]"
+                onClick={() => setRestockTarget(row.original)}
+              >
+                <Send className="mr-1 h-3.5 w-3.5" /> Ajukan Restock
+              </Button>
+            );
+          },
+        }]
+      : []),
   ];
 
   const transferCols: ColumnDef<StockTransferDTO>[] = [
     { accessorKey: "transferNumber", header: "No. Transfer" },
     { accessorKey: "transferDate", header: "Tanggal", cell: ({ row }) => formatTanggal(row.original.transferDate) },
     { accessorKey: "productName", header: "Produk" },
-    { accessorKey: "fromLocation", header: "Asal" },
-    { accessorKey: "toLocation", header: "Tujuan" },
+    { accessorKey: "fromLocation", header: "Asal", cell: ({ row }) => formatLabel(row.original.fromLocation) },
+    { accessorKey: "toLocation", header: "Tujuan", cell: ({ row }) => formatLabel(row.original.toLocation) },
     { accessorKey: "qty", header: "Qty", cell: ({ row }) => <span className="font-semibold">{row.original.qty}</span> },
     {
       id: "status",
@@ -1725,7 +1923,7 @@ export function StockAndTransferView({
       ),
     },
     { accessorKey: "itemName", header: "Item" },
-    { accessorKey: "locationCode", header: "Lokasi" },
+    { accessorKey: "locationCode", header: "Lokasi", cell: ({ row }) => formatLabel(row.original.locationCode) },
     {
       accessorKey: "direction",
       header: "Arah",
@@ -1742,15 +1940,15 @@ export function StockAndTransferView({
     <div className="space-y-6">
       {canTransfer && (
         <Card className="border-[#E5E7EB] shadow-none">
-          <CardHeader><CardTitle className="text-base">Transfer Stok Gudang OK ke Kanal Online</CardTitle></CardHeader>
+          <CardHeader><CardTitle className="text-base">Transfer Stok Gudang OK ke Gudang Online</CardTitle></CardHeader>
           <CardContent>
             <form onSubmit={handleTransfer} className="grid grid-cols-1 md:grid-cols-4 gap-4">
               <div><Label>Tanggal Transfer</Label><Input type="date" value={transferDate} onChange={(e) => setTransferDate(e.target.value)} required /></div>
               <div>
-                <Label>Kanal Tujuan</Label>
+                <Label>Gudang Tujuan</Label>
                 <select value={toLocation} onChange={(e) => setToLocation(e.target.value as "STOK_ONLINE_A" | "STOK_ONLINE_B")} className="w-full h-9 rounded-md border border-[#E5E7EB] bg-white px-3 text-sm">
-                  <option value="STOK_ONLINE_A">Stok Online A (Produk 1 &amp; 2)</option>
-                  <option value="STOK_ONLINE_B">Stok Online B (Produk 3 &amp; 4)</option>
+                  <option value="STOK_ONLINE_A">Stok Online A</option>
+                  <option value="STOK_ONLINE_B">Stok Online B</option>
                 </select>
               </div>
               <div>
@@ -1769,6 +1967,13 @@ export function StockAndTransferView({
         <h2 className="text-sm font-semibold text-[#1F2937]">Saldo Stok Per Lokasi</h2>
         <DataTable columns={balCols} data={balances} total={balances.length} page={1} pageSize={50} />
       </div>
+      {stockRequests && (canResolveStockRequest || canRequestStock || stockRequests.length > 0) && (
+        <StockRequestsPanel
+          requests={stockRequests}
+          canResolve={canResolveStockRequest}
+          title={canRequestStock ? "Riwayat Pengajuan Restock" : "Pengajuan Restock dari Gudang Online"}
+        />
+      )}
       {(transfers.length > 0 || canCancelTransfer) && (
         <div className="space-y-2">
           <h2 className="text-sm font-semibold text-[#1F2937]">Riwayat Transfer Stok Online</h2>
@@ -1785,8 +1990,8 @@ export function StockAndTransferView({
       <ReasonActionDialog
         open={Boolean(cancelTarget)}
         title={`Batalkan Transfer ${cancelTarget?.transferNumber ?? ""}?`}
-        description={`${cancelTarget?.productName ?? ""} (${cancelTarget?.qty ?? 0}) dari ${cancelTarget?.fromLocation ?? ""} ke ${cancelTarget?.toLocation ?? ""}.`}
-        noteHint="Stok di kanal tujuan akan ditarik kembali ke gudang asal secara atomik melalui mutasi REVERSAL. Ditolak jika stok kanal tujuan sudah sebagian terjual."
+        description={`${cancelTarget?.productName ?? ""} (${cancelTarget?.qty ?? 0}) dari ${formatLabel(cancelTarget?.fromLocation)} ke ${formatLabel(cancelTarget?.toLocation)}.`}
+        noteHint="Stok di gudang tujuan akan ditarik kembali ke gudang asal melalui mutasi Reversal. Ditolak jika stok gudang tujuan sudah sebagian terjual."
         confirmLabel="Batalkan Transfer"
         requireReason={true}
         reasonLabel="Alasan Pembatalan"
@@ -1803,6 +2008,32 @@ export function StockAndTransferView({
           return true;
         }}
       />
+
+      <ReasonActionDialog
+        open={Boolean(restockTarget)}
+        title={`Ajukan Restock ${restockTarget?.itemName ?? ""}?`}
+        description={`${restockTarget?.itemCode ?? ""} - sisa saat ini ${restockTarget?.availableQty ?? 0} ${restockTarget?.unit ?? ""}. Notifikasi akan dikirim ke Boss dan Admin Gudang.`}
+        noteHint="Opsional: tulis keterangan singkat (mis. stok mulai menipis atau perkiraan kebutuhan)."
+        confirmLabel="Kirim Pengajuan"
+        confirmVariant="primary"
+        requireReason={false}
+        reasonLabel="Catatan (opsional)"
+        onClose={() => setRestockTarget(null)}
+        onConfirm={async (reason) => {
+          if (!restockTarget) return false;
+          const res = await requestStockRestockAction({
+            productId: restockTarget.itemId,
+            note: reason?.trim() || undefined,
+          });
+          if (!res.ok) {
+            toast.error(res.error.message);
+            return false;
+          }
+          toast.success("Pengajuan restock terkirim ke Boss dan Admin Gudang.");
+          router.refresh();
+          return true;
+        }}
+      />
     </div>
   );
 }
@@ -1813,6 +2044,7 @@ export function SalesEntryAndListView({
   sales,
   products,
   customers,
+  marketplaceCategories,
   allowPriceOverride,
   showForm,
   canCancel = false,
@@ -1824,6 +2056,7 @@ export function SalesEntryAndListView({
   sales: SaleDTO[];
   products: ProductMasterDTO[];
   customers?: CustomerDTO[];
+  marketplaceCategories?: MarketplaceCategoryDTO[];
   allowPriceOverride: boolean;
   showForm: boolean;
   canCancel?: boolean;
@@ -1832,9 +2065,12 @@ export function SalesEntryAndListView({
   cancellationRequests?: CancellationRequestDTO[];
 }) {
   const router = useRouter();
+  const activeMarketplaces = (marketplaceCategories ?? []).filter((m) => m.isActive);
   const [saleDate, setSaleDate] = useState(getJakartaToday());
   const [customerId, setCustomerId] = useState(customers?.[0]?.id ?? "");
-  const [customerName, setCustomerName] = useState(customers?.[0]?.name ?? "");
+  const [customerName, setCustomerName] = useState(
+    channel === "OFFLINE" ? (customers?.[0]?.name ?? "") : (activeMarketplaces[0]?.name ?? "")
+  );
   const [marketplaceOrderRef, setMarketplaceOrderRef] = useState("");
   const [productId, setProductId] = useState(products[0]?.id ?? "");
   const [qty, setQty] = useState("5");
@@ -1844,6 +2080,7 @@ export function SalesEntryAndListView({
   const [requestTarget, setRequestTarget] = useState<SaleDTO | null>(null);
 
   const isMixedChannels = sales.some((s) => s.channel !== channel);
+  const hasOfflineRows = channel === "OFFLINE" || sales.some((s) => s.channel === "OFFLINE");
   const pendingCancelIds = new Set(
     (cancellationRequests ?? [])
       .filter((r) => r.status === "PENDING")
@@ -1854,6 +2091,9 @@ export function SalesEntryAndListView({
     e.preventDefault();
     const selectedCust = customers?.find((c) => c.id === customerId);
     const finalName = channel === "OFFLINE" ? (selectedCust?.name ?? customerName) : customerName;
+    if (channel !== "OFFLINE" && !finalName.trim()) {
+      return toast.error("Pilih jenis marketplace terlebih dahulu (kelola di Data Master Boss).");
+    }
     const finalPrice = Number(unitPrice);
     const total = Number(qty) * finalPrice;
 
@@ -1870,7 +2110,25 @@ export function SalesEntryAndListView({
       paymentMethod: channel === "OFFLINE" ? "TUNAI" : "MARKETPLACE_SETTLEMENT",
     });
     if (!res.ok) return toast.error(res.error.message);
-    toast.success("Transaksi penjualan berhasil diposting & stok otomatis terpotong.");
+    const createdId =
+      res.data &&
+      typeof res.data === "object" &&
+      "id" in res.data &&
+      typeof (res.data as { id?: unknown }).id === "string"
+        ? (res.data as { id: string }).id
+        : null;
+    if (channel === "OFFLINE" && createdId) {
+      toast.success("Transaksi penjualan berhasil diposting & stok otomatis terpotong.", {
+        action: {
+          label: "Cetak Faktur",
+          onClick: () =>
+            window.open(`/print/faktur/${createdId}`, "_blank", "noopener,noreferrer"),
+        },
+        duration: 8000,
+      });
+    } else {
+      toast.success("Transaksi penjualan berhasil diposting & stok otomatis terpotong.");
+    }
     setMarketplaceOrderRef("");
     router.refresh();
   }
@@ -1880,16 +2138,16 @@ export function SalesEntryAndListView({
     ...(isMixedChannels
       ? [{
           accessorKey: "channel",
-          header: "Kanal",
+          header: "Gudang",
           cell: ({ row }: { row: { original: SaleDTO } }) => (
             <Badge variant="outline" className="bg-[#E8EEF8] text-[#526D9B] border-none">
-              {row.original.channel}
+              {formatLabel(row.original.channel)}
             </Badge>
           ),
         }]
       : []),
     { accessorKey: "saleDate", header: "Tanggal", cell: ({ row }) => formatTanggal(row.original.saleDate) },
-    { accessorKey: "customerName", header: "Pelanggan / Pembeli" },
+    { accessorKey: "customerName", header: channel === "OFFLINE" ? (isMixedChannels ? "Pelanggan / Marketplace" : "Pelanggan") : "Marketplace" },
     { accessorKey: "totalAmount", header: "Total", cell: ({ row }) => formatRupiah(row.original.totalAmount) },
     { accessorKey: "remainingAmount", header: "Sisa Piutang", cell: ({ row }) => formatRupiah(row.original.remainingAmount) },
     {
@@ -1897,7 +2155,7 @@ export function SalesEntryAndListView({
       header: "Pembayaran",
       cell: ({ row }) => (
         <Badge className={row.original.paymentStatus === "PAID" ? "bg-[#DDEBE3] text-[#638773] border-none" : "bg-[#F5E7D4] text-[#C28B50] border-none"}>
-          {row.original.paymentStatus}
+          {formatLabel(row.original.paymentStatus)}
         </Badge>
       ),
     },
@@ -1920,7 +2178,7 @@ export function SalesEntryAndListView({
           cell: ({ row }: { row: { original: SaleDTO } }) => {
             const isCancelled = row.original.status === "CANCELLED" || row.original.orderStatus === "CANCELLED";
             if (isCancelled) {
-              return <Badge className="bg-[#F4DFDF] text-[#BB6D70] border-none">CANCELLED</Badge>;
+              return <Badge className="bg-[#F4DFDF] text-[#BB6D70] border-none">Dibatalkan</Badge>;
             }
             return (
               <select
@@ -1935,49 +2193,80 @@ export function SalesEntryAndListView({
                 }}
                 className="h-8 rounded border border-[#E5E7EB] bg-white px-2 text-xs"
               >
-                <option value="PENDING">PENDING</option>
-                <option value="PACKED">PACKED</option>
-                <option value="SHIPPED">SHIPPED</option>
-                <option value="COMPLETED">COMPLETED</option>
+                <option value="PENDING">Menunggu</option>
+                <option value="PACKED">Dikemas</option>
+                <option value="SHIPPED">Dikirim</option>
+                <option value="COMPLETED">Selesai</option>
               </select>
             );
           },
         }]
       : []),
-    ...(canCancel || canRequestCancel
+    ...(canCancel || canRequestCancel || hasOfflineRows
       ? [{
           id: "actions",
           header: "Aksi",
           cell: ({ row }: { row: { original: SaleDTO } }) => {
             const isCancelled = row.original.status === "CANCELLED" || row.original.orderStatus === "CANCELLED";
+            const isOffline = row.original.channel === "OFFLINE";
+            const printButton = isOffline ? (
+              <a
+                href={`/print/faktur/${row.original.id}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex h-8 items-center justify-center rounded-md border border-[#526D9B] bg-white px-2.5 text-xs font-medium text-[#526D9B] transition-colors hover:bg-[#EFF4FB]"
+              >
+                <Printer className="mr-1 h-3.5 w-3.5" /> Cetak
+              </a>
+            ) : null;
+
             if (isCancelled) {
-              return <span className="text-xs text-[#9CA3AF]">Dibatalkan</span>;
+              return (
+                <div className="flex flex-wrap items-center gap-2">
+                  {printButton}
+                  <span className="text-xs text-[#9CA3AF]">Dibatalkan</span>
+                </div>
+              );
             }
             if (canCancel) {
               return (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  className="border-[#BB6D70] text-[#BB6D70] hover:bg-[#F4DFDF]"
-                  onClick={() => setCancelTarget(row.original)}
-                >
-                  <Ban className="mr-1 h-3.5 w-3.5" /> Batalkan
-                </Button>
+                <div className="flex flex-wrap items-center gap-2">
+                  {printButton}
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="border-[#BB6D70] text-[#BB6D70] hover:bg-[#F4DFDF]"
+                    onClick={() => setCancelTarget(row.original)}
+                  >
+                    <Ban className="mr-1 h-3.5 w-3.5" /> Batalkan
+                  </Button>
+                </div>
               );
             }
-            if (pendingCancelIds.has(row.original.id)) {
-              return <Badge className="bg-[#F5E7D4] text-[#C28B50] border-none">Menunggu ACC</Badge>;
+            if (canRequestCancel) {
+              if (pendingCancelIds.has(row.original.id)) {
+                return (
+                  <div className="flex flex-wrap items-center gap-2">
+                    {printButton}
+                    <Badge className="bg-[#F5E7D4] text-[#C28B50] border-none">Menunggu ACC</Badge>
+                  </div>
+                );
+              }
+              return (
+                <div className="flex flex-wrap items-center gap-2">
+                  {printButton}
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="border-[#C28B50] text-[#9A6B38] hover:bg-[#FDF8F1]"
+                    onClick={() => setRequestTarget(row.original)}
+                  >
+                    <Send className="mr-1 h-3.5 w-3.5" /> Ajukan Batal
+                  </Button>
+                </div>
+              );
             }
-            return (
-              <Button
-                size="sm"
-                variant="outline"
-                className="border-[#C28B50] text-[#9A6B38] hover:bg-[#FDF8F1]"
-                onClick={() => setRequestTarget(row.original)}
-              >
-                <Send className="mr-1 h-3.5 w-3.5" /> Ajukan Batal
-              </Button>
-            );
+            return printButton ?? <span className="text-xs text-[#9CA3AF]">-</span>;
           },
         }]
       : []),
@@ -1987,7 +2276,7 @@ export function SalesEntryAndListView({
     <div className="space-y-6">
       {showForm && (
         <Card className="border-[#E5E7EB] shadow-none">
-          <CardHeader><CardTitle className="text-base">Input Transaksi Penjualan ({channel})</CardTitle></CardHeader>
+          <CardHeader><CardTitle className="text-base">Input Transaksi Penjualan ({formatLabel(channel)})</CardTitle></CardHeader>
           <CardContent>
             <form onSubmit={handleSale} className="grid grid-cols-1 md:grid-cols-3 gap-4">
               <div><Label>Tanggal</Label><Input type="date" value={saleDate} onChange={(e) => setSaleDate(e.target.value)} required /></div>
@@ -2000,7 +2289,23 @@ export function SalesEntryAndListView({
                 </div>
               ) : (
                 <>
-                  <div><Label>Username Pembeli Marketplace</Label><Input value={customerName} onChange={(e) => setCustomerName(e.target.value)} placeholder="Shopee - username" required /></div>
+                  <div>
+                    <Label>Jenis Marketplace</Label>
+                    <select
+                      value={customerName}
+                      onChange={(e) => setCustomerName(e.target.value)}
+                      className="w-full h-9 rounded-md border border-[#E5E7EB] bg-white px-3 text-sm"
+                      required
+                    >
+                      {activeMarketplaces.length === 0 ? (
+                        <option value="">Belum ada marketplace aktif (atur di Boss)</option>
+                      ) : (
+                        activeMarketplaces.map((m) => (
+                          <option key={m.id} value={m.name}>{m.name}</option>
+                        ))
+                      )}
+                    </select>
+                  </div>
                   <div><Label>No. Pesanan Marketplace</Label><Input value={marketplaceOrderRef} onChange={(e) => setMarketplaceOrderRef(e.target.value)} placeholder="SHP-..." required /></div>
                 </>
               )}
@@ -2046,8 +2351,8 @@ export function SalesEntryAndListView({
       <ReasonActionDialog
         open={Boolean(cancelTarget)}
         title={`Batalkan Faktur ${cancelTarget?.invoiceNumber ?? ""}?`}
-        description={`${cancelTarget?.channel ?? ""} - ${cancelTarget?.customerName ?? ""} (${formatRupiah(cancelTarget?.totalAmount ?? 0)}).`}
-        noteHint="Stok barang otomatis dikembalikan melalui mutasi REVERSAL dan faktur dikeluarkan dari piutang & laporan profit. Bila sudah ada pembayaran masuk, periksa menu Piutang / Pembayaran."
+        description={`${formatLabel(cancelTarget?.channel)} - ${cancelTarget?.customerName ?? ""} (${formatRupiah(cancelTarget?.totalAmount ?? 0)}).`}
+        noteHint="Stok barang otomatis dikembalikan melalui mutasi Reversal dan faktur dikeluarkan dari piutang & laporan profit. Bila sudah ada pembayaran masuk, periksa menu Piutang / Pembayaran."
         confirmLabel="Batalkan Faktur"
         requireReason={true}
         reasonLabel="Alasan Pembatalan"
@@ -2131,7 +2436,7 @@ export function ReceivablesAndPaymentView({
     { accessorKey: "invoiceNumber", header: "Faktur" },
     { accessorKey: "customerName", header: "Pelanggan" },
     { accessorKey: "amount", header: "Nominal", cell: ({ row }) => formatRupiah(row.original.amount) },
-    { accessorKey: "method", header: "Metode" },
+    { accessorKey: "method", header: "Metode", cell: ({ row }) => formatLabel(row.original.method) },
     ...(canDeletePayment
       ? [{
           id: "actions",
@@ -2447,7 +2752,7 @@ export function UserListView({
     {
       accessorKey: "role",
       header: "Role Akses",
-      cell: ({ row }) => <Badge variant="outline" className="bg-[#E8EEF8] text-[#526D9B] border-none">{row.original.role}</Badge>,
+      cell: ({ row }) => <Badge variant="outline" className="bg-[#E8EEF8] text-[#526D9B] border-none">{formatLabel(row.original.role)}</Badge>,
     },
     {
       accessorKey: "isActive",
@@ -2505,10 +2810,10 @@ export function UserListView({
             <div>
               <Label>Role / Jabatan</Label>
               <select value={role} onChange={(e) => setRole(e.target.value as "ADMIN_GUDANG" | "ADMIN_ONLINE_A" | "ADMIN_ONLINE_B" | "BOSS")} className="w-full h-9 rounded-md border border-[#E5E7EB] bg-white px-3 text-sm">
-                <option value="ADMIN_GUDANG">ADMIN_GUDANG (Pabrik, Stok &amp; Offline)</option>
-                <option value="ADMIN_ONLINE_A">ADMIN_ONLINE_A (Produk 1 &amp; 2)</option>
-                <option value="ADMIN_ONLINE_B">ADMIN_ONLINE_B (Produk 3 &amp; 4)</option>
-                <option value="BOSS">BOSS (Manajemen Penuh)</option>
+                <option value="ADMIN_GUDANG">Admin Gudang (Pabrik, Stok &amp; Offline)</option>
+                <option value="ADMIN_ONLINE_A">Admin Online A</option>
+                <option value="ADMIN_ONLINE_B">Admin Online B</option>
+                <option value="BOSS">Boss (Manajemen Penuh)</option>
               </select>
             </div>
             <div className="flex items-end justify-end">
@@ -2550,9 +2855,9 @@ export function AuditLogView({ logs }: { logs: AuditLogDTO[] }) {
   const cols: ColumnDef<AuditLogDTO>[] = [
     { accessorKey: "createdAt", header: "Waktu", cell: ({ row }) => formatTanggalWaktu(row.original.createdAt) },
     { accessorKey: "actorName", header: "Pengguna" },
-    { accessorKey: "actorRole", header: "Role" },
-    { accessorKey: "module", header: "Modul" },
-    { accessorKey: "action", header: "Aksi" },
+    { accessorKey: "actorRole", header: "Role", cell: ({ row }) => formatLabel(row.original.actorRole) },
+    { accessorKey: "module", header: "Modul", cell: ({ row }) => formatLabel(row.original.module) },
+    { accessorKey: "action", header: "Aksi", cell: ({ row }) => formatLabel(row.original.action) },
     { accessorKey: "newValue", header: "Detail Perubahan", cell: ({ row }) => row.original.newValue ?? "-" },
   ];
   return <DataTable columns={cols} data={logs} total={logs.length} page={1} pageSize={30} />;
@@ -2611,10 +2916,10 @@ export function OnlineSalesReadOnlyView({
     { accessorKey: "saleDate", header: "Tanggal", cell: ({ row }) => formatTanggal(row.original.saleDate) },
     {
       accessorKey: "channel",
-      header: "Kanal",
+      header: "Gudang",
       cell: ({ row }) => (
         <Badge variant="outline" className="bg-[#E8EEF8] text-[#526D9B] border-none">
-          {row.original.channel}
+          {formatLabel(row.original.channel)}
         </Badge>
       ),
     },
@@ -2634,7 +2939,7 @@ export function OnlineSalesReadOnlyView({
       header: "Status Pesanan",
       cell: ({ row }) => (
         <Badge className={orderStatusClass(row.original.orderStatus)}>
-          {row.original.orderStatus}
+          {formatLabel(row.original.orderStatus)}
         </Badge>
       ),
     },
@@ -2649,7 +2954,7 @@ export function OnlineSalesReadOnlyView({
               : "bg-[#F5E7D4] text-[#C28B50] border-none"
           }
         >
-          {row.original.paymentStatus}
+          {formatLabel(row.original.paymentStatus)}
         </Badge>
       ),
     },
@@ -2668,7 +2973,7 @@ export function OnlineSalesReadOnlyView({
       <div className="space-y-4">
         <div className="flex flex-wrap gap-2">
           <Button type="button" size="sm" variant={channelFilter === "ALL" ? "default" : "outline"} onClick={() => setChannelFilter("ALL")}>
-            Semua Kanal
+            Semua Gudang
           </Button>
           <Button type="button" size="sm" variant={channelFilter === "ONLINE_A" ? "default" : "outline"} onClick={() => setChannelFilter("ONLINE_A")}>
             Online A
@@ -2688,6 +2993,111 @@ export function OnlineSalesReadOnlyView({
           searchPlaceholder="Cari faktur, no. pesanan, pembeli, atau produk..."
         />
       </div>
+    </div>
+  );
+}
+
+
+// --- MASTER JENIS MARKETPLACE ---
+export function MarketplaceCategoryView({
+  items,
+  canDelete = false,
+}: {
+  items: MarketplaceCategoryDTO[];
+  canDelete?: boolean;
+}) {
+  const router = useRouter();
+  const [name, setName] = useState("");
+  const [deleteTarget, setDeleteTarget] = useState<MarketplaceCategoryDTO | null>(null);
+
+  async function handleAdd(e: React.FormEvent) {
+    e.preventDefault();
+    const res = await createMarketplaceCategoryAction(name);
+    if (!res.ok) return toast.error(res.error.message);
+    toast.success("Jenis marketplace ditambahkan.");
+    setName("");
+    router.refresh();
+  }
+
+  async function handleToggle(item: MarketplaceCategoryDTO) {
+    const res = await toggleMarketplaceCategoryAction({ id: item.id, isActive: !item.isActive });
+    if (!res.ok) return toast.error(res.error.message);
+    toast.success(item.isActive ? "Marketplace dinonaktifkan." : "Marketplace diaktifkan.");
+    router.refresh();
+  }
+
+  const cols: ColumnDef<MarketplaceCategoryDTO>[] = [
+    { accessorKey: "name", header: "Nama Marketplace" },
+    {
+      accessorKey: "isActive",
+      header: "Status",
+      cell: ({ row }) => (row.original.isActive ? "Aktif" : "Nonaktif"),
+    },
+    {
+      id: "actions",
+      header: "Aksi",
+      cell: ({ row }) => (
+        <div className="flex items-center gap-2">
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => handleToggle(row.original)}
+          >
+            {row.original.isActive ? "Nonaktifkan" : "Aktifkan"}
+          </Button>
+          {canDelete && (
+            <Button
+              size="sm"
+              variant="outline"
+              className="border-[#BB6D70] text-[#BB6D70] hover:bg-[#F4DFDF]"
+              onClick={() => setDeleteTarget(row.original)}
+            >
+              <Trash2 className="mr-1 h-3.5 w-3.5" /> Hapus
+            </Button>
+          )}
+        </div>
+      ),
+    },
+  ];
+
+  return (
+    <div className="space-y-6">
+      <Card className="border-[#E5E7EB] shadow-none">
+        <CardHeader><CardTitle className="text-base">Tambah Jenis Marketplace</CardTitle></CardHeader>
+        <CardContent>
+          <form onSubmit={handleAdd} className="flex gap-3">
+            <Input
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="Contoh: Shopee, Tokopedia, TikTok Shop"
+              className="max-w-md"
+              required
+            />
+            <Button type="submit" className="bg-[#526D9B]">Tambah</Button>
+          </form>
+        </CardContent>
+      </Card>
+      <DataTable columns={cols} data={items} total={items.length} page={1} pageSize={50} />
+      <ReasonActionDialog
+        open={Boolean(deleteTarget)}
+        title={`Hapus Marketplace "${deleteTarget?.name ?? ""}"?`}
+        description="Data transaksi lama tetap aman. Jika marketplace masih dipakai sementara, Anda juga bisa memilih Nonaktifkan."
+        confirmLabel="Hapus Permanen"
+        requireReason={false}
+        reasonLabel="Alasan Penghapusan"
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={async (reason) => {
+          if (!deleteTarget) return false;
+          const res = await deleteMarketplaceCategoryAction({ id: deleteTarget.id, reason: reason || undefined });
+          if (!res.ok) {
+            toast.error(res.error.message);
+            return false;
+          }
+          toast.success("Jenis marketplace berhasil dihapus.");
+          router.refresh();
+          return true;
+        }}
+      />
     </div>
   );
 }

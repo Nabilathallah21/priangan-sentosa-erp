@@ -1,8 +1,8 @@
 import {
-  ProductMasterDTO, MaterialMasterDTO, SupplierDTO, CustomerDTO, QcDefectCategoryDTO,
+  ProductMasterDTO, MaterialMasterDTO, SupplierDTO, CustomerDTO, QcDefectCategoryDTO, MarketplaceCategoryDTO,
   StockBalanceDTO, InventoryMovementDTO, MaterialReceiptDTO, ProductionOrderDTO,
   QcInspectionDTO, StockTransferDTO, SaleDTO, PaymentDTO, MonthlySalaryDTO,
-  AuditLogDTO, StockLocationCode, SalesChannel, CancellationRequestDTO, CancellationRequestStatus
+  AuditLogDTO, StockLocationCode, SalesChannel, CancellationRequestDTO, CancellationRequestStatus, StockRequestDTO, StockRequestStatus
 } from "@/types/dto";
 import { PaginatedQuery, PaginatedResult } from "@/types/pagination";
 import { TransactionContext } from "@/server/uow";
@@ -34,6 +34,10 @@ export interface MasterDataRepository {
   createQcDefectCategory(name: string, tx?: TransactionContext): Promise<QcDefectCategoryDTO>;
   toggleQcDefectCategory(id: string, isActive: boolean, tx?: TransactionContext): Promise<QcDefectCategoryDTO>;
   deleteQcDefectCategory(id: string, tx?: TransactionContext): Promise<void>;
+  listMarketplaceCategories(): Promise<MarketplaceCategoryDTO[]>;
+  createMarketplaceCategory(name: string, tx?: TransactionContext): Promise<MarketplaceCategoryDTO>;
+  toggleMarketplaceCategory(id: string, isActive: boolean, tx?: TransactionContext): Promise<MarketplaceCategoryDTO>;
+  deleteMarketplaceCategory(id: string, tx?: TransactionContext): Promise<void>;
 }
 
 export interface InventoryRepository {
@@ -109,6 +113,19 @@ export interface SalesAndFinanceRepository {
     resolutionNotes?: string;
     resolvedAt: string;
   }, tx?: TransactionContext): Promise<CancellationRequestDTO>;
+
+  listStockRequests(query: PaginatedQuery<{ status?: StockRequestStatus; channel?: "ONLINE_A" | "ONLINE_B" }>): Promise<PaginatedResult<StockRequestDTO>>;
+  getStockRequestById(id: string): Promise<StockRequestDTO | null>;
+  findPendingStockRequest(channel: "ONLINE_A" | "ONLINE_B", productId: string): Promise<StockRequestDTO | null>;
+  createStockRequest(data: Omit<StockRequestDTO, "id">, tx?: TransactionContext): Promise<StockRequestDTO>;
+  resolveStockRequest(id: string, data: {
+    status: "DONE" | "REJECTED";
+    resolvedById: string;
+    resolvedByName: string;
+    resolvedByRole: "BOSS" | "ADMIN_GUDANG";
+    resolutionNotes?: string;
+    resolvedAt: string;
+  }, tx?: TransactionContext): Promise<StockRequestDTO>;
 }
 
 export interface AuditLogRepository {

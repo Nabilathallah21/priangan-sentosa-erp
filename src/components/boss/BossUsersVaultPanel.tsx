@@ -76,7 +76,7 @@ export function BossUsersVaultPanel() {
             Vault Password Pengguna (Khusus BOSS)
           </h2>
           <p className="text-xs text-slate-600">
-            Menampilkan akun BOSS, ADMIN_GUDANG, ADMIN_ONLINE_A, dan ADMIN_ONLINE_B.
+            Menampilkan akun Boss, Admin Gudang, Admin Online A, dan Admin Online B.
           </p>
         </div>
         <div className="flex items-center gap-2">

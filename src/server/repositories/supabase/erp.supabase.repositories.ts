@@ -4,10 +4,10 @@ import {
   SalesAndFinanceRepository, AuditLogRepository
 } from "../contracts/erp.repositories";
 import {
-  ProductMasterDTO, MaterialMasterDTO, SupplierDTO, CustomerDTO, QcDefectCategoryDTO,
+  ProductMasterDTO, MaterialMasterDTO, SupplierDTO, CustomerDTO, QcDefectCategoryDTO, MarketplaceCategoryDTO,
   StockBalanceDTO, InventoryMovementDTO, MaterialReceiptDTO, ProductionOrderDTO,
   QcInspectionDTO, StockTransferDTO, SaleDTO, PaymentDTO, MonthlySalaryDTO,
-  AuditLogDTO, StockLocationCode, SalesChannel, OnlineChannel, CancellationRequestDTO, CancellationRequestStatus
+  AuditLogDTO, StockLocationCode, SalesChannel, OnlineChannel, CancellationRequestDTO, CancellationRequestStatus, StockRequestDTO, StockRequestStatus
 } from "@/types/dto";
 import { PaginatedQuery, PaginatedResult } from "@/types/pagination";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
@@ -220,6 +220,31 @@ function mapSalary(r: Record<string, unknown>): MonthlySalaryDTO {
     notes: r.notes ? String(r.notes) : undefined,
     updatedAt: String(r.updated_at),
     recordedByName: String(r.recorded_by_name),
+  };
+}
+
+function mapStockRequest(r: Record<string, unknown>): StockRequestDTO {
+  return {
+    id: String(r.id),
+    channel: r.channel as "ONLINE_A" | "ONLINE_B",
+    locationCode: r.location_code as "STOK_ONLINE_A" | "STOK_ONLINE_B",
+    productId: String(r.product_id),
+    productCode: String(r.product_code),
+    productName: String(r.product_name),
+    unit: String(r.unit),
+    currentQty: Number(r.current_qty ?? 0),
+    minStock: Number(r.min_stock ?? 0),
+    note: r.note ? String(r.note) : undefined,
+    status: r.status as StockRequestStatus,
+    requestedById: String(r.requested_by_id),
+    requestedByName: String(r.requested_by_name),
+    requestedByRole: r.requested_by_role as "ADMIN_ONLINE_A" | "ADMIN_ONLINE_B",
+    requestedAt: String(r.requested_at),
+    resolvedById: r.resolved_by_id ? String(r.resolved_by_id) : undefined,
+    resolvedByName: r.resolved_by_name ? String(r.resolved_by_name) : undefined,
+    resolvedByRole: r.resolved_by_role ? (r.resolved_by_role as "BOSS" | "ADMIN_GUDANG") : undefined,
+    resolutionNotes: r.resolution_notes ? String(r.resolution_notes) : undefined,
+    resolvedAt: r.resolved_at ? String(r.resolved_at) : undefined,
   };
 }
 
@@ -446,6 +471,44 @@ export class SupabaseMasterDataRepository implements MasterDataRepository {
   async deleteQcDefectCategory(id: string): Promise<void> {
     const { error } = await getSupabaseAdmin().from("qc_defect_categories").delete().eq("id", id);
     if (error) throwDeleteError(error, "Kategori cacat QC");
+  }
+
+  async listMarketplaceCategories(): Promise<MarketplaceCategoryDTO[]> {
+    const { data, error } = await getSupabaseAdmin().from("marketplace_categories").select("*").order("name");
+    if (error) throw new AppError("INTERNAL_ERROR", error.message);
+    return (data ?? []).map((r) => ({ id: r.id, name: r.name, isActive: r.is_active }));
+  }
+
+  async createMarketplaceCategory(name: string): Promise<MarketplaceCategoryDTO> {
+    const cleanName = name.trim();
+    const { data: r, error } = await getSupabaseAdmin()
+      .from("marketplace_categories")
+      .insert({ name: cleanName, is_active: true })
+      .select("*")
+      .single();
+    if (error) {
+      if (error.code === "23505") {
+        throw new AppError("VALIDATION_ERROR", `Marketplace '${cleanName}' sudah ada.`);
+      }
+      throw new AppError("INTERNAL_ERROR", error.message);
+    }
+    return { id: r.id, name: r.name, isActive: r.is_active };
+  }
+
+  async toggleMarketplaceCategory(id: string, isActive: boolean): Promise<MarketplaceCategoryDTO> {
+    const { data: r, error } = await getSupabaseAdmin()
+      .from("marketplace_categories")
+      .update({ is_active: isActive })
+      .eq("id", id)
+      .select("*")
+      .single();
+    if (error) throw new AppError("INTERNAL_ERROR", error.message);
+    return { id: r.id, name: r.name, isActive: r.is_active };
+  }
+
+  async deleteMarketplaceCategory(id: string): Promise<void> {
+    const { error } = await getSupabaseAdmin().from("marketplace_categories").delete().eq("id", id);
+    if (error) throwDeleteError(error, "Jenis marketplace");
   }
 }
 
@@ -950,6 +1013,98 @@ export class SupabaseSalesAndFinanceRepository implements SalesAndFinanceReposit
       throw new AppError("INVALID_STATE", "Pengajuan pembatalan tidak ditemukan atau sudah diproses sebelumnya.");
     }
     return mapCancellationRequest(r);
+  }
+
+  async listStockRequests(query: PaginatedQuery<{ status?: StockRequestStatus; channel?: "ONLINE_A" | "ONLINE_B" }>): Promise<PaginatedResult<StockRequestDTO>> {
+    const page = query.page ?? 1;
+    const pageSize = query.pageSize ?? 50;
+    const from = (page - 1) * pageSize;
+    const to = from + pageSize - 1;
+    let req = getSupabaseAdmin().from("stock_requests").select("*", { count: "exact" }).order("requested_at", { ascending: false });
+    if (query.filters?.status) req = req.eq("status", query.filters.status);
+    if (query.filters?.channel) req = req.eq("channel", query.filters.channel);
+    if (query.search?.trim()) {
+      const q = query.search.trim();
+      req = req.or(`product_code.ilike.%${q}%,product_name.ilike.%${q}%,requested_by_name.ilike.%${q}%`);
+    }
+    const { data, error, count } = await req.range(from, to);
+    if (error) throw new AppError("INTERNAL_ERROR", error.message);
+    return { items: (data ?? []).map(mapStockRequest), total: count ?? 0, page, pageSize };
+  }
+
+  async getStockRequestById(id: string): Promise<StockRequestDTO | null> {
+    const { data } = await getSupabaseAdmin().from("stock_requests").select("*").eq("id", id).maybeSingle();
+    return data ? mapStockRequest(data) : null;
+  }
+
+  async findPendingStockRequest(channel: "ONLINE_A" | "ONLINE_B", productId: string): Promise<StockRequestDTO | null> {
+    const { data } = await getSupabaseAdmin()
+      .from("stock_requests")
+      .select("*")
+      .eq("channel", channel)
+      .eq("product_id", productId)
+      .eq("status", "PENDING")
+      .maybeSingle();
+    return data ? mapStockRequest(data) : null;
+  }
+
+  async createStockRequest(data: Omit<StockRequestDTO, "id">): Promise<StockRequestDTO> {
+    const { data: r, error } = await getSupabaseAdmin()
+      .from("stock_requests")
+      .insert({
+        channel: data.channel,
+        location_code: data.locationCode,
+        product_id: data.productId,
+        product_code: data.productCode,
+        product_name: data.productName,
+        unit: data.unit,
+        current_qty: data.currentQty,
+        min_stock: data.minStock,
+        note: data.note ?? null,
+        status: data.status,
+        requested_by_id: data.requestedById,
+        requested_by_name: data.requestedByName,
+        requested_by_role: data.requestedByRole,
+        requested_at: data.requestedAt,
+      })
+      .select("*")
+      .single();
+    if (error) {
+      if (error.code === "23505") {
+        throw new AppError("INVALID_STATE", "Pengajuan restock untuk produk ini masih menunggu tindak lanjut.");
+      }
+      throw new AppError("INTERNAL_ERROR", error.message);
+    }
+    return mapStockRequest(r);
+  }
+
+  async resolveStockRequest(id: string, data: {
+    status: "DONE" | "REJECTED";
+    resolvedById: string;
+    resolvedByName: string;
+    resolvedByRole: "BOSS" | "ADMIN_GUDANG";
+    resolutionNotes?: string;
+    resolvedAt: string;
+  }): Promise<StockRequestDTO> {
+    const { data: r, error } = await getSupabaseAdmin()
+      .from("stock_requests")
+      .update({
+        status: data.status,
+        resolved_by_id: data.resolvedById,
+        resolved_by_name: data.resolvedByName,
+        resolved_by_role: data.resolvedByRole,
+        resolution_notes: data.resolutionNotes ?? null,
+        resolved_at: data.resolvedAt,
+      })
+      .eq("id", id)
+      .eq("status", "PENDING")
+      .select("*")
+      .maybeSingle();
+    if (error) throw new AppError("INTERNAL_ERROR", error.message);
+    if (!r) {
+      throw new AppError("INVALID_STATE", "Pengajuan restock tidak ditemukan atau sudah diproses sebelumnya.");
+    }
+    return mapStockRequest(r);
   }
 }
 

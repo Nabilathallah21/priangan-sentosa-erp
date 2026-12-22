@@ -143,3 +143,14 @@ export const resolveCancellationRequestSchema = z.object({
   decision: z.enum(["APPROVED", "REJECTED"]),
   resolutionNotes: z.string().trim().max(300, "Catatan keputusan maksimal 300 karakter").optional(),
 });
+
+export const requestStockRestockSchema = z.object({
+  productId: z.string().trim().min(1, "ID produk wajib diisi"),
+  note: z.string().trim().max(300, "Catatan maksimal 300 karakter").optional(),
+});
+
+export const resolveStockRequestSchema = z.object({
+  requestId: z.string().trim().min(1, "ID pengajuan wajib diisi"),
+  decision: z.enum(["DONE", "REJECTED"]),
+  resolutionNotes: z.string().trim().max(300, "Catatan tindak lanjut maksimal 300 karakter").optional(),
+});

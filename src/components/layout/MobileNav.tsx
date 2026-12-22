@@ -7,17 +7,17 @@ import {
   Menu, X, Factory, LayoutDashboard, Package, Boxes, Truck, Users,
   AlertTriangle, ClipboardCheck, ShieldCheck, ArrowDownToLine,
   CheckCircle2, Warehouse, ShoppingCart, Wallet, Receipt, BarChart3,
-  History, ArrowLeftRight, ShoppingBag, Circle, type LucideIcon
+  History, ArrowLeftRight, ShoppingBag, Store, Circle, type LucideIcon
 } from "lucide-react";
 import { ROLE_NAVIGATION } from "@/config/navigation";
 import { UserRole } from "@/types/dto";
-import { cn } from "@/lib/utils";
+import { cn, formatLabel } from "@/lib/utils";
 
 const ICON_MAP: Record<string, LucideIcon> = {
   LayoutDashboard, Package, Boxes, Truck, Users, AlertTriangle,
   ClipboardCheck, ShieldCheck, ArrowDownToLine, Factory, CheckCircle2,
   Warehouse, ShoppingCart, Wallet, Receipt, BarChart3, History,
-  ArrowLeftRight, ShoppingBag,
+  ArrowLeftRight, ShoppingBag, Store,
 };
 
 export function MobileNav({ role, userName }: { role: UserRole; userName: string }) {
@@ -107,7 +107,7 @@ export function MobileNav({ role, userName }: { role: UserRole; userName: string
             <div className="border-t border-[#E5E7EB] p-4">
               <div className="rounded-lg bg-[#F7F8FA] p-2.5">
                 <p className="text-xs font-semibold text-[#1F2937] truncate">{userName}</p>
-                <p className="text-[11px] font-mono text-[#526D9B]">{role}</p>
+                <p className="text-[11px] font-medium text-[#526D9B]">{formatLabel(role)}</p>
               </div>
             </div>
           </aside>
