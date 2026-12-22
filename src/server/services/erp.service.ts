@@ -624,11 +624,8 @@ export class ErpService {
         throw new AppError("FORBIDDEN", "Produk ini bukan milik kanal Online B.");
       }
 
-      // Admin Online wajib memakai harga default master
-      const effectivePrice =
-        actor.role === "ADMIN_ONLINE_A" || actor.role === "ADMIN_ONLINE_B"
-          ? product.defaultPrice
-          : input.unitPrice;
+      // Admin Online boleh override harga satuan menjadi harga bersih (tercatat di audit log)
+      const effectivePrice = input.unitPrice;
 
       if (!Number.isFinite(effectivePrice) || effectivePrice < 0) {
         throw new AppError("VALIDATION_ERROR", "Harga satuan tidak valid.");

@@ -2021,13 +2021,13 @@ export function SalesEntryAndListView({
               </div>
               <div><Label>Kuantitas</Label><Input type="number" value={qty} onChange={(e) => setQty(e.target.value)} min={1} required /></div>
               <div>
-                <Label>Harga Satuan (Rp)</Label>
+                <Label>{channel === "OFFLINE" ? "Harga Satuan (Rp)" : "Harga Satuan Bersih (Rp)"}</Label>
                 <CurrencyInput value={unitPrice} onValueChange={(v) => setUnitPrice(String(v))} disabled={!allowPriceOverride} required />
               </div>
               {channel === "OFFLINE" && (
                 <div><Label>Pembayaran Awal / DP (Rp)</Label><CurrencyInput value={initialPayment} onValueChange={(v) => setInitialPayment(String(v))} /></div>
               )}
-              <div className="md:col-span-3 flex justify-end"><Button type="submit" className="bg-[#526D9B]">Posting Penjualan</Button></div>
+              <div className="md:col-span-3 flex items-center justify-between gap-4"><span className="text-sm text-[#4B5563]">{channel === "OFFLINE" ? "Total Faktur" : "Total Bersih"}: <strong>Rp {(Number(qty || 0) * Number(unitPrice || 0)).toLocaleString("id-ID")}</strong></span><Button type="submit" className="bg-[#526D9B]">Posting Penjualan</Button></div>
             </form>
           </CardContent>
         </Card>

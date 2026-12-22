@@ -13,7 +13,7 @@ export default async function OnlineATransaksiPage() {
         channel="ONLINE_A"
         sales={s.items}
         products={p.items}
-        allowPriceOverride={false}
+        allowPriceOverride={true}
         showForm={true}
         canRequestCancel={true}
         cancellationRequests={reqs.items}
