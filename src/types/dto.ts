@@ -263,6 +263,12 @@ export interface ProfitReportRowDTO {
   netProfit: number;
 }
 
+export interface WarehouseOfflineReportRowDTO {
+  periodLabel: string;
+  offlineSales: number;
+  rawMaterialPayments: number;
+}
+
 export interface DashboardSummaryDTO {
   totalRawMaterialStock: number;
   totalAuxMaterialStock: number;

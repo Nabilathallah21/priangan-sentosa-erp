@@ -78,7 +78,7 @@ export function DataTable<TData, TValue>({
             placeholder={searchPlaceholder}
             value={searchValue}
             onChange={(e) => onSearchChange(e.target.value)}
-            className="max-w-xs bg-white border-[#E5E7EB]"
+            className="max-w-xs bg-white border-[#E5E7EB] dark:bg-[#1E293B] dark:border-[#334155] dark:text-[#F1F5F9] dark:placeholder:text-[#94A3B8]"
           />
         ) : (
           <div />
@@ -86,7 +86,7 @@ export function DataTable<TData, TValue>({
 
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button variant="outline" size="sm" className="gap-2 bg-white border-[#E5E7EB]">
+            <Button variant="outline" size="sm" className="gap-2 bg-white border-[#E5E7EB] dark:bg-[#1E293B] dark:border-[#334155] dark:text-[#F1F5F9] dark:hover:bg-[#334155]">
               <SlidersHorizontal className="h-3.5 w-3.5" />
               Kolom
             </Button>
@@ -108,13 +108,13 @@ export function DataTable<TData, TValue>({
         </DropdownMenu>
       </div>
 
-      <div className="rounded-xl border border-[#E5E7EB] bg-white overflow-hidden">
+      <div className="rounded-xl border border-[#E5E7EB] bg-white overflow-hidden dark:border-[#334155] dark:bg-[#1E293B]">
         <Table>
-          <TableHeader className="bg-[#F7F8FA]">
+          <TableHeader className="bg-[#F7F8FA] dark:bg-[#0F172A]/60">
             {table.getHeaderGroups().map((headerGroup) => (
               <TableRow key={headerGroup.id}>
                 {headerGroup.headers.map((header) => (
-                  <TableHead key={header.id} className="text-xs font-semibold text-[#1F2937]">
+                  <TableHead key={header.id} className="text-xs font-semibold text-[#1F2937] dark:text-[#CBD5E1]">
                     {header.isPlaceholder
                       ? null
                       : flexRender(header.column.columnDef.header, header.getContext())}
@@ -128,7 +128,7 @@ export function DataTable<TData, TValue>({
               table.getRowModel().rows.map((row) => (
                 <TableRow key={row.id} data-state={row.getIsSelected() && "selected"}>
                   {row.getVisibleCells().map((cell) => (
-                    <TableCell key={cell.id} className="text-sm text-[#1F2937]">
+                    <TableCell key={cell.id} className="text-sm text-[#1F2937] dark:text-[#E2E8F0]">
                       {flexRender(cell.column.columnDef.cell, cell.getContext())}
                     </TableCell>
                   ))}
@@ -136,7 +136,7 @@ export function DataTable<TData, TValue>({
               ))
             ) : (
               <TableRow>
-                <TableCell colSpan={columns.length} className="h-24 text-center text-sm text-[#6B7280]">
+                <TableCell colSpan={columns.length} className="h-24 text-center text-sm text-[#6B7280] dark:text-[#94A3B8]">
                   Tidak ada data ditemukan.
                 </TableCell>
               </TableRow>
@@ -145,7 +145,7 @@ export function DataTable<TData, TValue>({
         </Table>
       </div>
 
-      <div className="flex items-center justify-between text-xs text-[#6B7280]">
+      <div className="flex items-center justify-between text-xs text-[#6B7280] dark:text-[#94A3B8]">
         <span>
           Menampilkan {data.length} dari {total} data (Halaman {page} dari {totalPages})
         </span>
@@ -155,7 +155,7 @@ export function DataTable<TData, TValue>({
             size="sm"
             disabled={page <= 1}
             onClick={() => onPageChange?.(page - 1)}
-            className="bg-white"
+            className="bg-white dark:bg-[#1E293B] dark:border-[#334155] dark:text-[#E2E8F0] dark:hover:bg-[#334155]"
           >
             <ChevronLeft className="h-4 w-4" />
           </Button>
@@ -164,7 +164,7 @@ export function DataTable<TData, TValue>({
             size="sm"
             disabled={page >= totalPages}
             onClick={() => onPageChange?.(page + 1)}
-            className="bg-white"
+            className="bg-white dark:bg-[#1E293B] dark:border-[#334155] dark:text-[#E2E8F0] dark:hover:bg-[#334155]"
           >
             <ChevronRight className="h-4 w-4" />
           </Button>

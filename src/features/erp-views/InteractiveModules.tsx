@@ -27,7 +27,7 @@ import {
   QcDefectCategoryDTO, MarketplaceCategoryDTO, StockBalanceDTO, InventoryMovementDTO,
   MaterialReceiptDTO, ProductionOrderDTO, QcInspectionDTO,
   StockTransferDTO, SaleDTO, PaymentDTO, MonthlySalaryDTO,
-  AuditLogDTO, ProfitReportRowDTO, UserDTO, SalesChannel,
+  AuditLogDTO, ProfitReportRowDTO, WarehouseOfflineReportRowDTO, UserDTO, SalesChannel,
   CancellationRequestDTO, StockRequestDTO
 } from "@/types/dto";
 import {
@@ -82,11 +82,11 @@ export function CancellationRequestsPanel({
   const statusBadge = (status: CancellationRequestDTO["status"]) => {
     switch (status) {
       case "APPROVED":
-        return <Badge className="bg-[#DDEBE3] text-[#638773] border-none">Disetujui</Badge>;
+        return <Badge className="bg-[#DDEBE3] dark:bg-[#1E3A2F] text-[#638773] dark:text-[#86C7A3] border-none">Disetujui</Badge>;
       case "REJECTED":
-        return <Badge className="bg-[#F4DFDF] text-[#BB6D70] border-none">Ditolak</Badge>;
+        return <Badge className="bg-[#F4DFDF] dark:bg-[#3F2326] text-[#BB6D70] dark:text-[#EA9B9E] border-none">Ditolak</Badge>;
       default:
-        return <Badge className="bg-[#F5E7D4] text-[#C28B50] border-none">Menunggu ACC</Badge>;
+        return <Badge className="bg-[#F5E7D4] dark:bg-[#3B2F1D] text-[#C28B50] dark:text-[#E5B87B] border-none">Menunggu ACC</Badge>;
     }
   };
 
@@ -100,7 +100,7 @@ export function CancellationRequestsPanel({
       accessorKey: "channel",
       header: "Gudang",
       cell: ({ row }) => (
-        <Badge variant="outline" className="bg-[#E8EEF8] text-[#526D9B] border-none">
+        <Badge variant="outline" className="bg-[#E8EEF8] dark:bg-[#243248] text-[#526D9B] dark:text-[#93B4E6] border-none">
           {formatLabel(row.original.channel)}
         </Badge>
       ),
@@ -122,8 +122,8 @@ export function CancellationRequestsPanel({
       header: "Alasan Pengaju",
       cell: ({ row }) => (
         <div className="max-w-[220px] text-xs">
-          <p className="text-[#1F2937]">{row.original.reason}</p>
-          <p className="text-[#6B7280]">Oleh: {row.original.requestedByName}</p>
+          <p className="text-[#1F2937] dark:text-[#F1F5F9]">{row.original.reason}</p>
+          <p className="text-[#6B7280] dark:text-[#94A3B8]">Oleh: {row.original.requestedByName}</p>
         </div>
       ),
     },
@@ -138,13 +138,13 @@ export function CancellationRequestsPanel({
       cell: ({ row }) =>
         row.original.resolvedByName ? (
           <div className="max-w-[200px] text-xs">
-            <p className="font-medium text-[#1F2937]">{row.original.resolvedByName}</p>
+            <p className="font-medium text-[#1F2937] dark:text-[#F1F5F9]">{row.original.resolvedByName}</p>
             {row.original.resolutionNotes && (
-              <p className="text-[#6B7280]">{row.original.resolutionNotes}</p>
+              <p className="text-[#6B7280] dark:text-[#94A3B8]">{row.original.resolutionNotes}</p>
             )}
           </div>
         ) : (
-          <span className="text-xs text-[#9CA3AF]">-</span>
+          <span className="text-xs text-[#9CA3AF] dark:text-[#64748B]">-</span>
         ),
     },
     ...(canApprove
@@ -164,27 +164,27 @@ export function CancellationRequestsPanel({
                 <Button
                   size="sm"
                   variant="outline"
-                  className="border-[#BB6D70] text-[#BB6D70] hover:bg-[#F4DFDF] h-8 px-2.5"
+                  className="border-[#BB6D70] dark:border-[#8C4D51] text-[#BB6D70] dark:text-[#EA9B9E] hover:bg-[#F4DFDF] dark:hover:bg-[#3F2326] h-8 px-2.5"
                   onClick={() => setDecisionTarget({ req: row.original, decision: "REJECTED" })}
                 >
                   <XCircle className="mr-1 h-3.5 w-3.5" /> Tolak
                 </Button>
               </div>
             ) : (
-              <span className="text-xs text-[#9CA3AF]">Selesai</span>
+              <span className="text-xs text-[#9CA3AF] dark:text-[#64748B]">Selesai</span>
             ),
         }]
       : []),
   ];
 
   return (
-    <Card className="border-[#E5E7EB] shadow-none">
+    <Card className="border-[#E5E7EB] dark:border-[#334155] shadow-none">
       <CardHeader className="pb-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <CardTitle className="text-base">{title}</CardTitle>
             {pendingCount > 0 && (
-              <Badge className="bg-[#F5E7D4] text-[#C28B50] border-none">
+              <Badge className="bg-[#F5E7D4] dark:bg-[#3B2F1D] text-[#C28B50] dark:text-[#E5B87B] border-none">
                 {pendingCount} Menunggu
               </Badge>
             )}
@@ -213,7 +213,7 @@ export function CancellationRequestsPanel({
       </CardHeader>
       <CardContent>
         {filtered.length === 0 ? (
-          <p className="text-sm text-[#6B7280]">
+          <p className="text-sm text-[#6B7280] dark:text-[#94A3B8]">
             Tidak ada data pengajuan pembatalan pada filter ini.
           </p>
         ) : (
@@ -331,13 +331,13 @@ export function ProductMasterView({
     {
       accessorKey: "onlineChannel",
       header: "Gudang Online",
-      cell: ({ row }) => <Badge variant="outline" className="bg-[#E8EEF8] text-[#526D9B] border-none">{formatLabel(row.original.onlineChannel)}</Badge>,
+      cell: ({ row }) => <Badge variant="outline" className="bg-[#E8EEF8] dark:bg-[#243248] text-[#526D9B] dark:text-[#93B4E6] border-none">{formatLabel(row.original.onlineChannel)}</Badge>,
     },
     {
       accessorKey: "isActive",
       header: "Status",
       cell: ({ row }) => (
-        <Badge className={row.original.isActive ? "bg-[#DDEBE3] text-[#638773] border-none" : "bg-[#F4DFDF] text-[#BB6D70] border-none"}>
+        <Badge className={row.original.isActive ? "bg-[#DDEBE3] dark:bg-[#1E3A2F] text-[#638773] dark:text-[#86C7A3] border-none" : "bg-[#F4DFDF] dark:bg-[#3F2326] text-[#BB6D70] dark:text-[#EA9B9E] border-none"}>
           {row.original.isActive ? "Aktif" : "Nonaktif"}
         </Badge>
       ),
@@ -368,7 +368,7 @@ export function ProductMasterView({
                 <Button
                   size="sm"
                   variant="outline"
-                  className="border-[#BB6D70] text-[#BB6D70] hover:bg-[#F4DFDF]"
+                  className="border-[#BB6D70] dark:border-[#8C4D51] text-[#BB6D70] dark:text-[#EA9B9E] hover:bg-[#F4DFDF] dark:hover:bg-[#3F2326]"
                   onClick={() => setDeleteTarget(row.original)}
                   title="Hapus permanen (hanya jika belum pernah dipakai)"
                 >
@@ -384,7 +384,7 @@ export function ProductMasterView({
   return (
     <div className="space-y-6">
       {canEdit && (
-        <Card className="border-[#E5E7EB] shadow-none">
+        <Card className="border-[#E5E7EB] dark:border-[#334155] shadow-none">
           <CardHeader><CardTitle className="text-base">Tambah Produk Jadi Baru</CardTitle></CardHeader>
           <CardContent>
             <form onSubmit={handleCreate} className="grid grid-cols-1 md:grid-cols-4 gap-4">
@@ -393,7 +393,7 @@ export function ProductMasterView({
               <div><Label>Kategori</Label><Input value={category} onChange={(e) => setCategory(e.target.value)} required /></div>
               <div>
                 <Label>Satuan</Label>
-                <select value={unit} onChange={(e) => setUnit(e.target.value)} className="w-full h-9 rounded-md border border-[#E5E7EB] bg-white px-3 text-sm">
+                <select value={unit} onChange={(e) => setUnit(e.target.value)} className="w-full h-9 rounded-md border border-[#E5E7EB] dark:border-[#334155] bg-white dark:bg-[#0F172A] dark:text-[#F1F5F9] px-3 text-sm">
                   <option value="Pcs">Pcs</option><option value="Box">Box</option><option value="Bal">Bal</option>
                 </select>
               </div>
@@ -401,14 +401,14 @@ export function ProductMasterView({
               <div><Label>Stok Minimum</Label><Input type="number" value={minStock} onChange={(e) => setMinStock(e.target.value)} required /></div>
               <div>
                 <Label>Gudang Online</Label>
-                <select value={onlineChannel} onChange={(e) => setOnlineChannel(e.target.value as "ONLINE_A" | "ONLINE_B" | "NONE")} className="w-full h-9 rounded-md border border-[#E5E7EB] bg-white px-3 text-sm">
+                <select value={onlineChannel} onChange={(e) => setOnlineChannel(e.target.value as "ONLINE_A" | "ONLINE_B" | "NONE")} className="w-full h-9 rounded-md border border-[#E5E7EB] dark:border-[#334155] bg-white dark:bg-[#0F172A] dark:text-[#F1F5F9] px-3 text-sm">
                   <option value="ONLINE_A">ONLINE_A (Admin Online A)</option>
                   <option value="ONLINE_B">ONLINE_B (Admin Online B)</option>
                   <option value="NONE">Offline Saja</option>
                 </select>
               </div>
               <div className="md:col-span-4 flex justify-end">
-                <Button type="submit" disabled={submitting} className="bg-[#526D9B] hover:bg-[#435b84]">
+                <Button type="submit" disabled={submitting} className="bg-[#526D9B] hover:bg-[#435b84] dark:hover:bg-[#6482B5]">
                   <Plus className="mr-2 h-4 w-4" /> Simpan Produk
                 </Button>
               </div>
@@ -485,7 +485,7 @@ export function MaterialMasterView({
       accessorKey: "materialType",
       header: "Jenis",
       cell: ({ row }) => (
-        <Badge variant="outline" className="bg-[#E8EEF8] text-[#526D9B] border-none">
+        <Badge variant="outline" className="bg-[#E8EEF8] dark:bg-[#243248] text-[#526D9B] dark:text-[#93B4E6] border-none">
           {row.original.materialType === "BAHAN_BAKU" ? "Bahan Baku" : "Bahan Pelengkap"}
         </Badge>
       ),
@@ -500,7 +500,7 @@ export function MaterialMasterView({
             <Button
               size="sm"
               variant="outline"
-              className="border-[#BB6D70] text-[#BB6D70] hover:bg-[#F4DFDF]"
+              className="border-[#BB6D70] dark:border-[#8C4D51] text-[#BB6D70] dark:text-[#EA9B9E] hover:bg-[#F4DFDF] dark:hover:bg-[#3F2326]"
               onClick={() => setDeleteTarget(row.original)}
             >
               <Trash2 className="mr-1 h-3.5 w-3.5" /> Hapus
@@ -513,7 +513,7 @@ export function MaterialMasterView({
   return (
     <div className="space-y-6">
       {canEdit && (
-        <Card className="border-[#E5E7EB] shadow-none">
+        <Card className="border-[#E5E7EB] dark:border-[#334155] shadow-none">
           <CardHeader><CardTitle className="text-base">Tambah Master Bahan Baku / Pelengkap</CardTitle></CardHeader>
           <CardContent>
             <form onSubmit={handleCreate} className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -521,7 +521,7 @@ export function MaterialMasterView({
               <div><Label>Nama Bahan</Label><Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Nama bahan" required /></div>
               <div>
                 <Label>Jenis Bahan</Label>
-                <select value={materialType} onChange={(e) => setMaterialType(e.target.value as "BAHAN_BAKU" | "BAHAN_PELENGKAP")} className="w-full h-9 rounded-md border border-[#E5E7EB] bg-white px-3 text-sm">
+                <select value={materialType} onChange={(e) => setMaterialType(e.target.value as "BAHAN_BAKU" | "BAHAN_PELENGKAP")} className="w-full h-9 rounded-md border border-[#E5E7EB] dark:border-[#334155] bg-white dark:bg-[#0F172A] dark:text-[#F1F5F9] px-3 text-sm">
                   <option value="BAHAN_BAKU">Bahan Baku</option>
                   <option value="BAHAN_PELENGKAP">Bahan Pelengkap</option>
                 </select>
@@ -529,13 +529,13 @@ export function MaterialMasterView({
               <div><Label>Kategori</Label><Input value={category} onChange={(e) => setCategory(e.target.value)} required /></div>
               <div>
                 <Label>Satuan</Label>
-                <select value={unit} onChange={(e) => setUnit(e.target.value)} className="w-full h-9 rounded-md border border-[#E5E7EB] bg-white px-3 text-sm">
+                <select value={unit} onChange={(e) => setUnit(e.target.value)} className="w-full h-9 rounded-md border border-[#E5E7EB] dark:border-[#334155] bg-white dark:bg-[#0F172A] dark:text-[#F1F5F9] px-3 text-sm">
                   <option value="Kg">Kg</option><option value="Liter">Liter</option><option value="Pcs">Pcs</option><option value="Roll">Roll</option>
                 </select>
               </div>
               <div><Label>Stok Minimum</Label><Input type="number" value={minStock} onChange={(e) => setMinStock(e.target.value)} required /></div>
               <div className="md:col-span-3 flex justify-end">
-                <Button type="submit" className="bg-[#526D9B] hover:bg-[#435b84]"><Plus className="mr-2 h-4 w-4" /> Simpan Bahan</Button>
+                <Button type="submit" className="bg-[#526D9B] hover:bg-[#435b84] dark:hover:bg-[#6482B5]"><Plus className="mr-2 h-4 w-4" /> Simpan Bahan</Button>
               </div>
             </form>
           </CardContent>
@@ -603,7 +603,7 @@ export function SupplierView({
             <Button
               size="sm"
               variant="outline"
-              className="border-[#BB6D70] text-[#BB6D70] hover:bg-[#F4DFDF]"
+              className="border-[#BB6D70] dark:border-[#8C4D51] text-[#BB6D70] dark:text-[#EA9B9E] hover:bg-[#F4DFDF] dark:hover:bg-[#3F2326]"
               onClick={() => setDeleteTarget(row.original)}
             >
               <Trash2 className="mr-1 h-3.5 w-3.5" /> Hapus
@@ -615,7 +615,7 @@ export function SupplierView({
 
   return (
     <div className="space-y-6">
-      <Card className="border-[#E5E7EB] shadow-none">
+      <Card className="border-[#E5E7EB] dark:border-[#334155] shadow-none">
         <CardHeader><CardTitle className="text-base">Tambah Data Supplier</CardTitle></CardHeader>
         <CardContent>
           <form onSubmit={handleSubmit} className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -688,7 +688,7 @@ export function CustomerView({
             <Button
               size="sm"
               variant="outline"
-              className="border-[#BB6D70] text-[#BB6D70] hover:bg-[#F4DFDF]"
+              className="border-[#BB6D70] dark:border-[#8C4D51] text-[#BB6D70] dark:text-[#EA9B9E] hover:bg-[#F4DFDF] dark:hover:bg-[#3F2326]"
               onClick={() => setDeleteTarget(row.original)}
             >
               <Trash2 className="mr-1 h-3.5 w-3.5" /> Hapus
@@ -700,7 +700,7 @@ export function CustomerView({
 
   return (
     <div className="space-y-6">
-      <Card className="border-[#E5E7EB] shadow-none">
+      <Card className="border-[#E5E7EB] dark:border-[#334155] shadow-none">
         <CardHeader><CardTitle className="text-base">Tambah Data Pelanggan</CardTitle></CardHeader>
         <CardContent>
           <form onSubmit={handleSubmit} className="grid grid-cols-1 md:grid-cols-4 gap-4">
@@ -767,7 +767,7 @@ export function QcDefectView({
             <Button
               size="sm"
               variant="outline"
-              className="border-[#BB6D70] text-[#BB6D70] hover:bg-[#F4DFDF]"
+              className="border-[#BB6D70] dark:border-[#8C4D51] text-[#BB6D70] dark:text-[#EA9B9E] hover:bg-[#F4DFDF] dark:hover:bg-[#3F2326]"
               onClick={() => setDeleteTarget(row.original)}
             >
               <Trash2 className="mr-1 h-3.5 w-3.5" /> Hapus
@@ -779,7 +779,7 @@ export function QcDefectView({
 
   return (
     <div className="space-y-6">
-      <Card className="border-[#E5E7EB] shadow-none">
+      <Card className="border-[#E5E7EB] dark:border-[#334155] shadow-none">
         <CardHeader><CardTitle className="text-base">Tambah Kategori Cacat QC</CardTitle></CardHeader>
         <CardContent>
           <form onSubmit={handleAdd} className="flex gap-3">
@@ -913,7 +913,7 @@ export function OpeningBalanceView({
         const key = `${row.original.refNumber}|${row.original.itemId}|${row.original.locationCode}`;
         const reversed = reversedKeys.has(key);
         return (
-          <Badge className={reversed ? "bg-[#F4DFDF] text-[#BB6D70] border-none" : "bg-[#DDEBE3] text-[#638773] border-none"}>
+          <Badge className={reversed ? "bg-[#F4DFDF] dark:bg-[#3F2326] text-[#BB6D70] dark:text-[#EA9B9E] border-none" : "bg-[#DDEBE3] dark:bg-[#1E3A2F] text-[#638773] dark:text-[#86C7A3] border-none"}>
             {reversed ? "Dibatalkan" : "Posted"}
           </Badge>
         );
@@ -926,13 +926,13 @@ export function OpeningBalanceView({
           cell: ({ row }: { row: { original: InventoryMovementDTO } }) => {
             const key = `${row.original.refNumber}|${row.original.itemId}|${row.original.locationCode}`;
             if (reversedKeys.has(key)) {
-              return <span className="text-xs text-[#9CA3AF]">Sudah Dibatalkan</span>;
+              return <span className="text-xs text-[#9CA3AF] dark:text-[#64748B]">Sudah Dibatalkan</span>;
             }
             return (
               <Button
                 size="sm"
                 variant="outline"
-                className="border-[#BB6D70] text-[#BB6D70] hover:bg-[#F4DFDF]"
+                className="border-[#BB6D70] dark:border-[#8C4D51] text-[#BB6D70] dark:text-[#EA9B9E] hover:bg-[#F4DFDF] dark:hover:bg-[#3F2326]"
                 onClick={() => setCancelTarget(row.original)}
               >
                 <Ban className="mr-1 h-3.5 w-3.5" /> Batalkan
@@ -945,7 +945,7 @@ export function OpeningBalanceView({
 
   return (
     <div className="space-y-6">
-      <Card className="border-[#E5E7EB] shadow-none">
+      <Card className="border-[#E5E7EB] dark:border-[#334155] shadow-none">
         <CardHeader>
           <CardTitle className="text-base">
             {materialsOnly ? "Input Tambah Stok Bahan Mentah" : "Posting Dokumen Saldo Awal Stok"}
@@ -963,7 +963,7 @@ export function OpeningBalanceView({
                     setItemType(t);
                     setItemId(t === "MATERIAL" ? (materials[0]?.id ?? "") : (products[0]?.id ?? ""));
                   }}
-                  className="w-full h-9 rounded-md border border-[#E5E7EB] bg-white px-3 text-sm"
+                  className="w-full h-9 rounded-md border border-[#E5E7EB] dark:border-[#334155] bg-white dark:bg-[#0F172A] dark:text-[#F1F5F9] px-3 text-sm"
                 >
                   <option value="MATERIAL">Bahan Baku / Pelengkap</option>
                   <option value="PRODUCT">Produk Jadi</option>
@@ -982,7 +982,7 @@ export function OpeningBalanceView({
                     setLocationCode(getMaterialLocation(mat));
                   }
                 }}
-                className="w-full h-9 rounded-md border border-[#E5E7EB] bg-white px-3 text-sm"
+                className="w-full h-9 rounded-md border border-[#E5E7EB] dark:border-[#334155] bg-white dark:bg-[#0F172A] dark:text-[#F1F5F9] px-3 text-sm"
               >
                 {(materialsOnly || itemType === "MATERIAL" ? materials : products).map((i) => (
                   <option key={i.id} value={i.id}>{i.code} {"\u2014"} {i.name}</option>
@@ -995,7 +995,7 @@ export function OpeningBalanceView({
                 value={locationCode}
                 onChange={(e) => setLocationCode(e.target.value)}
                 disabled={materialsOnly}
-                className="w-full h-9 rounded-md border border-[#E5E7EB] bg-white px-3 text-sm disabled:opacity-70"
+                className="w-full h-9 rounded-md border border-[#E5E7EB] dark:border-[#334155] bg-white dark:bg-[#0F172A] dark:text-[#F1F5F9] px-3 text-sm disabled:opacity-70"
               >
                 <option value="GUDANG_BAHAN_BAKU">Gudang Bahan Baku</option>
                 <option value="GUDANG_BAHAN_PELENGKAP">Gudang Bahan Pelengkap</option>
@@ -1030,13 +1030,13 @@ export function OpeningBalanceView({
       </Card>
 
       <div className="space-y-2">
-        <h2 className="text-sm font-semibold text-[#1F2937]">Saldo Stok Saat Ini</h2>
+        <h2 className="text-sm font-semibold text-[#1F2937] dark:text-[#F1F5F9]">Saldo Stok Saat Ini</h2>
         <DataTable columns={cols} data={balances} total={balances.length} page={1} pageSize={50} />
       </div>
 
       {movements && (
         <div className="space-y-2">
-          <h2 className="text-sm font-semibold text-[#1F2937]">
+          <h2 className="text-sm font-semibold text-[#1F2937] dark:text-[#F1F5F9]">
             {materialsOnly ? "Riwayat Input Stok Bahan" : "Riwayat Dokumen Saldo Awal"}
           </h2>
           <DataTable columns={histCols} data={openingRows} total={openingRows.length} page={1} pageSize={30} />
@@ -1128,12 +1128,12 @@ export function MaterialReceiptView({
           header: "Aksi",
           cell: ({ row }: { row: { original: MaterialReceiptDTO } }) =>
             row.original.status === "CANCELLED" ? (
-              <span className="text-xs text-[#9CA3AF]">Dibatalkan</span>
+              <span className="text-xs text-[#9CA3AF] dark:text-[#64748B]">Dibatalkan</span>
             ) : (
               <Button
                 size="sm"
                 variant="outline"
-                className="border-[#BB6D70] text-[#BB6D70] hover:bg-[#F4DFDF]"
+                className="border-[#BB6D70] dark:border-[#8C4D51] text-[#BB6D70] dark:text-[#EA9B9E] hover:bg-[#F4DFDF] dark:hover:bg-[#3F2326]"
                 onClick={() => setCancelTarget(row.original)}
               >
                 <Ban className="mr-1 h-3.5 w-3.5" /> Batalkan
@@ -1146,20 +1146,20 @@ export function MaterialReceiptView({
   return (
     <div className="space-y-6">
       {canPost && (
-        <Card className="border-[#E5E7EB] shadow-none">
+        <Card className="border-[#E5E7EB] dark:border-[#334155] shadow-none">
           <CardHeader><CardTitle className="text-base">Catat Penerimaan Bahan Masuk</CardTitle></CardHeader>
           <CardContent>
             <form onSubmit={handlePost} className="grid grid-cols-1 md:grid-cols-3 gap-4">
               <div><Label>Tanggal Penerimaan</Label><Input type="date" value={receiptDate} onChange={(e) => setReceiptDate(e.target.value)} required /></div>
               <div>
                 <Label>Supplier (Master)</Label>
-                <select value={supplierId} onChange={(e) => setSupplierId(e.target.value)} className="w-full h-9 rounded-md border border-[#E5E7EB] bg-white px-3 text-sm">
+                <select value={supplierId} onChange={(e) => setSupplierId(e.target.value)} className="w-full h-9 rounded-md border border-[#E5E7EB] dark:border-[#334155] bg-white dark:bg-[#0F172A] dark:text-[#F1F5F9] px-3 text-sm">
                   {suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
                 </select>
               </div>
               <div>
                 <Label>Bahan (Master)</Label>
-                <select value={materialId} onChange={(e) => setMaterialId(e.target.value)} className="w-full h-9 rounded-md border border-[#E5E7EB] bg-white px-3 text-sm">
+                <select value={materialId} onChange={(e) => setMaterialId(e.target.value)} className="w-full h-9 rounded-md border border-[#E5E7EB] dark:border-[#334155] bg-white dark:bg-[#0F172A] dark:text-[#F1F5F9] px-3 text-sm">
                   {materials.map((m) => <option key={m.id} value={m.id}>{m.code} {"\u2014"} {m.name} ({m.unit})</option>)}
                 </select>
               </div>
@@ -1316,9 +1316,9 @@ export function ProductionView({
       header: "Status",
       cell: ({ row }) =>
         row.original.status === "CANCELLED" ? (
-          <Badge className="bg-[#F4DFDF] text-[#BB6D70] border-none">Dibatalkan</Badge>
+          <Badge className="bg-[#F4DFDF] dark:bg-[#3F2326] text-[#BB6D70] dark:text-[#EA9B9E] border-none">Dibatalkan</Badge>
         ) : (
-          <Badge className={row.original.qcCompleted ? "bg-[#DDEBE3] text-[#638773] border-none" : "bg-[#F5E7D4] text-[#C28B50] border-none"}>
+          <Badge className={row.original.qcCompleted ? "bg-[#DDEBE3] dark:bg-[#1E3A2F] text-[#638773] dark:text-[#86C7A3] border-none" : "bg-[#F5E7D4] dark:bg-[#3B2F1D] text-[#C28B50] dark:text-[#E5B87B] border-none"}>
             {row.original.qcCompleted ? "Sudah QC" : "Menunggu QC"}
           </Badge>
         ),
@@ -1329,11 +1329,11 @@ export function ProductionView({
           header: "Aksi",
           cell: ({ row }: { row: { original: ProductionOrderDTO } }) => {
             if (row.original.status === "CANCELLED") {
-              return <span className="text-xs text-[#9CA3AF]">Dibatalkan</span>;
+              return <span className="text-xs text-[#9CA3AF] dark:text-[#64748B]">Dibatalkan</span>;
             }
             if (row.original.qcCompleted) {
               return (
-                <span className="text-xs text-[#6B7280]" title="Batalkan dokumen QC terlebih dahulu melalui akun Boss">
+                <span className="text-xs text-[#6B7280] dark:text-[#94A3B8]" title="Batalkan dokumen QC terlebih dahulu melalui akun Boss">
                   Terkunci (Sudah QC)
                 </span>
               );
@@ -1342,7 +1342,7 @@ export function ProductionView({
               <Button
                 size="sm"
                 variant="outline"
-                className="border-[#BB6D70] text-[#BB6D70] hover:bg-[#F4DFDF]"
+                className="border-[#BB6D70] dark:border-[#8C4D51] text-[#BB6D70] dark:text-[#EA9B9E] hover:bg-[#F4DFDF] dark:hover:bg-[#3F2326]"
                 onClick={() => setCancelTarget(row.original)}
               >
                 <Ban className="mr-1 h-3.5 w-3.5" /> Batalkan
@@ -1355,7 +1355,7 @@ export function ProductionView({
 
   return (
     <div className="space-y-6">
-      <Card className="border-[#E5E7EB] shadow-none">
+      <Card className="border-[#E5E7EB] dark:border-[#334155] shadow-none">
         <CardHeader><CardTitle className="text-base">Catat Pengeluaran Bahan &amp; Hasil Produksi</CardTitle></CardHeader>
         <CardContent>
           <form onSubmit={handlePost} className="space-y-5">
@@ -1364,7 +1364,7 @@ export function ProductionView({
               <div><Label>Kode Batch</Label><Input value={batchCode} onChange={(e) => setBatchCode(e.target.value)} placeholder="BATCH-2612-A" required /></div>
               <div>
                 <Label>Produk Jadi</Label>
-                <select value={productId} onChange={(e) => setProductId(e.target.value)} className="w-full h-9 rounded-md border border-[#E5E7EB] bg-white px-3 text-sm">
+                <select value={productId} onChange={(e) => setProductId(e.target.value)} className="w-full h-9 rounded-md border border-[#E5E7EB] dark:border-[#334155] bg-white dark:bg-[#0F172A] dark:text-[#F1F5F9] px-3 text-sm">
                   {(activeProducts.length > 0 ? activeProducts : products).map((p) => (
                     <option key={p.id} value={p.id}>{p.code} {"\u2014"} {p.name}</option>
                   ))}
@@ -1375,11 +1375,11 @@ export function ProductionView({
               <div><Label>Catatan (Opsional)</Label><Input value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Keterangan batch" /></div>
             </div>
 
-            <div className="space-y-3 rounded-lg border border-[#E5E7EB] bg-[#F9FAFB] p-4">
+            <div className="space-y-3 rounded-lg border border-[#E5E7EB] dark:border-[#334155] bg-[#F9FAFB] dark:bg-[#0F172A]/60 p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <h3 className="text-sm font-semibold text-[#1F2937]">Daftar Bahan Terpakai</h3>
-                  <p className="text-xs text-[#6B7280]">Tambahkan semua bahan baku atau pelengkap yang dipakai pada batch ini.</p>
+                  <h3 className="text-sm font-semibold text-[#1F2937] dark:text-[#F1F5F9]">Daftar Bahan Terpakai</h3>
+                  <p className="text-xs text-[#6B7280] dark:text-[#94A3B8]">Tambahkan semua bahan baku atau pelengkap yang dipakai pada batch ini.</p>
                 </div>
                 <Button type="button" variant="outline" size="sm" onClick={addMaterialRow} disabled={activeMaterials.length === 0}>
                   <Plus className="mr-1.5 h-4 w-4" /> Tambah Bahan
@@ -1387,19 +1387,19 @@ export function ProductionView({
               </div>
 
               {activeMaterials.length === 0 ? (
-                <p className="text-xs text-[#BB6D70]">Belum ada bahan aktif di master bahan.</p>
+                <p className="text-xs text-[#BB6D70] dark:text-[#EA9B9E]">Belum ada bahan aktif di master bahan.</p>
               ) : (
                 <div className="space-y-2">
                   {materialRows.map((row, idx) => {
                     const selectedMat = activeMaterials.find((m) => m.id === row.materialId);
                     return (
-                      <div key={idx} className="grid grid-cols-1 md:grid-cols-12 gap-2 items-end rounded-md bg-white p-2.5 border border-[#E5E7EB]">
+                      <div key={idx} className="grid grid-cols-1 md:grid-cols-12 gap-2 items-end rounded-md bg-white dark:bg-[#1E293B] p-2.5 border border-[#E5E7EB] dark:border-[#334155]">
                         <div className="md:col-span-7">
                           <Label className="text-xs">Bahan #{idx + 1}</Label>
                           <select
                             value={row.materialId}
                             onChange={(e) => updateMaterialRow(idx, { materialId: e.target.value })}
-                            className="w-full h-9 rounded-md border border-[#E5E7EB] bg-white px-3 text-sm"
+                            className="w-full h-9 rounded-md border border-[#E5E7EB] dark:border-[#334155] bg-white dark:bg-[#0F172A] dark:text-[#F1F5F9] px-3 text-sm"
                           >
                             {activeMaterials.map((m) => (
                               <option key={m.id} value={m.id}>{m.code} {"\u2014"} {m.name} ({m.unit})</option>
@@ -1425,7 +1425,7 @@ export function ProductionView({
                             onClick={() => removeMaterialRow(idx)}
                             disabled={materialRows.length <= 1}
                             title="Hapus baris bahan"
-                            className="h-9 w-9 text-[#BB6D70] hover:text-[#BB6D70]"
+                            className="h-9 w-9 text-[#BB6D70] dark:text-[#EA9B9E] hover:text-[#BB6D70] dark:hover:text-[#EA9B9E]"
                           >
                             <Trash2 className="h-4 w-4" />
                           </Button>
@@ -1515,14 +1515,14 @@ export function QcInspectionView({
     { accessorKey: "batchCode", header: "Batch" },
     { accessorKey: "productName", header: "Produk" },
     { accessorKey: "inspectedQty", header: "Diperiksa" },
-    { accessorKey: "okQty", header: "OK", cell: ({ row }) => <span className="font-semibold text-[#638773]">{row.original.okQty}</span> },
-    { accessorKey: "ngQty", header: "NG", cell: ({ row }) => <span className="font-semibold text-[#BB6D70]">{row.original.ngQty}</span> },
+    { accessorKey: "okQty", header: "OK", cell: ({ row }) => <span className="font-semibold text-[#638773] dark:text-[#86C7A3]">{row.original.okQty}</span> },
+    { accessorKey: "ngQty", header: "NG", cell: ({ row }) => <span className="font-semibold text-[#BB6D70] dark:text-[#EA9B9E]">{row.original.ngQty}</span> },
     { accessorKey: "defectCategoryName", header: "Kategori Cacat", cell: ({ row }) => row.original.defectCategoryName ?? "-" },
     {
       id: "status",
       header: "Status",
       cell: ({ row }) => (
-        <Badge className={row.original.status === "CANCELLED" ? "bg-[#F4DFDF] text-[#BB6D70] border-none" : "bg-[#DDEBE3] text-[#638773] border-none"}>
+        <Badge className={row.original.status === "CANCELLED" ? "bg-[#F4DFDF] dark:bg-[#3F2326] text-[#BB6D70] dark:text-[#EA9B9E] border-none" : "bg-[#DDEBE3] dark:bg-[#1E3A2F] text-[#638773] dark:text-[#86C7A3] border-none"}>
           {row.original.status === "CANCELLED" ? "Dibatalkan" : "Disahkan"}
         </Badge>
       ),
@@ -1533,12 +1533,12 @@ export function QcInspectionView({
           header: "Aksi",
           cell: ({ row }: { row: { original: QcInspectionDTO } }) =>
             row.original.status === "CANCELLED" ? (
-              <span className="text-xs text-[#9CA3AF]">Dibatalkan</span>
+              <span className="text-xs text-[#9CA3AF] dark:text-[#64748B]">Dibatalkan</span>
             ) : (
               <Button
                 size="sm"
                 variant="outline"
-                className="border-[#BB6D70] text-[#BB6D70] hover:bg-[#F4DFDF]"
+                className="border-[#BB6D70] dark:border-[#8C4D51] text-[#BB6D70] dark:text-[#EA9B9E] hover:bg-[#F4DFDF] dark:hover:bg-[#3F2326]"
                 onClick={() => setCancelTarget(row.original)}
               >
                 <Ban className="mr-1 h-3.5 w-3.5" /> Batalkan
@@ -1551,11 +1551,11 @@ export function QcInspectionView({
   return (
     <div className="space-y-6">
       {canApprove && (
-        <Card className="border-[#E5E7EB] shadow-none">
+        <Card className="border-[#E5E7EB] dark:border-[#334155] shadow-none">
           <CardHeader><CardTitle className="text-base">Pengesahan Quality Control (Diperiksa = OK + NG)</CardTitle></CardHeader>
           <CardContent>
             {activePending.length === 0 ? (
-              <p className="text-sm text-[#6B7280]">Seluruh batch produksi saat ini sudah selesai diperiksa QC.</p>
+              <p className="text-sm text-[#6B7280] dark:text-[#94A3B8]">Seluruh batch produksi saat ini sudah selesai diperiksa QC.</p>
             ) : (
               <form onSubmit={handleApprove} className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div><Label>Tanggal QC</Label><Input type="date" value={inspectionDate} onChange={(e) => setInspectionDate(e.target.value)} required /></div>
@@ -1573,7 +1573,7 @@ export function QcInspectionView({
                         setNgQty("0");
                       }
                     }}
-                    className="w-full h-9 rounded-md border border-[#E5E7EB] bg-white px-3 text-sm"
+                    className="w-full h-9 rounded-md border border-[#E5E7EB] dark:border-[#334155] bg-white dark:bg-[#0F172A] dark:text-[#F1F5F9] px-3 text-sm"
                   >
                     {activePending.map((p) => (
                       <option key={p.id} value={p.id}>{p.productionNumber} ({p.batchCode}) {"\u2014"} {p.productName} [{p.actualQty} {p.unit}]</option>
@@ -1585,7 +1585,7 @@ export function QcInspectionView({
                 <div><Label>Jumlah NG (Reject/Cacat)</Label><Input type="number" value={ngQty} onChange={(e) => setNgQty(e.target.value)} min={0} required /></div>
                 <div className="md:col-span-2">
                   <Label>Kategori Cacat (Jika NG &gt; 0)</Label>
-                  <select value={defectCategoryId} onChange={(e) => setDefectCategoryId(e.target.value)} className="w-full h-9 rounded-md border border-[#E5E7EB] bg-white px-3 text-sm">
+                  <select value={defectCategoryId} onChange={(e) => setDefectCategoryId(e.target.value)} className="w-full h-9 rounded-md border border-[#E5E7EB] dark:border-[#334155] bg-white dark:bg-[#0F172A] dark:text-[#F1F5F9] px-3 text-sm">
                     {defectCategories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
                   </select>
                 </div>
@@ -1645,7 +1645,7 @@ export function StockRequestsPanel({
       accessorKey: "channel",
       header: "Gudang",
       cell: ({ row }) => (
-        <Badge className="bg-[#EEF2F7] text-[#374151] border-none">
+        <Badge className="bg-[#EEF2F7] dark:bg-[#243248] text-[#374151] dark:text-[#CBD5E1] border-none">
           {row.original.channel === "ONLINE_A" ? "Online A" : "Online B"}
         </Badge>
       ),
@@ -1655,8 +1655,8 @@ export function StockRequestsPanel({
       header: "Produk",
       cell: ({ row }) => (
         <div>
-          <div className="font-medium text-[#1F2937]">{row.original.productCode} {"\u2014"} {row.original.productName}</div>
-          <div className="text-xs text-[#6B7280]">Sisa saat diajukan: {row.original.currentQty} {row.original.unit}</div>
+          <div className="font-medium text-[#1F2937] dark:text-[#F1F5F9]">{row.original.productCode} {"\u2014"} {row.original.productName}</div>
+          <div className="text-xs text-[#6B7280] dark:text-[#94A3B8]">Sisa saat diajukan: {row.original.currentQty} {row.original.unit}</div>
         </div>
       ),
     },
@@ -1671,12 +1671,12 @@ export function StockRequestsPanel({
       header: "Status",
       cell: ({ row }) => {
         if (row.original.status === "PENDING") {
-          return <Badge className="bg-[#F5E7D4] text-[#C28B50] border-none">Menunggu</Badge>;
+          return <Badge className="bg-[#F5E7D4] dark:bg-[#3B2F1D] text-[#C28B50] dark:text-[#E5B87B] border-none">Menunggu</Badge>;
         }
         if (row.original.status === "DONE") {
-          return <Badge className="bg-[#DDEBE3] text-[#638773] border-none">Selesai</Badge>;
+          return <Badge className="bg-[#DDEBE3] dark:bg-[#1E3A2F] text-[#638773] dark:text-[#86C7A3] border-none">Selesai</Badge>;
         }
-        return <Badge className="bg-[#F4DFDF] text-[#BB6D70] border-none">Ditutup</Badge>;
+        return <Badge className="bg-[#F4DFDF] dark:bg-[#3F2326] text-[#BB6D70] dark:text-[#EA9B9E] border-none">Ditutup</Badge>;
       },
     },
     {
@@ -1684,9 +1684,9 @@ export function StockRequestsPanel({
       header: "Tindak Lanjut",
       cell: ({ row }) =>
         row.original.resolvedByName ? (
-          <div className="text-xs text-[#4B5563]">
+          <div className="text-xs text-[#4B5563] dark:text-[#CBD5E1]">
             <div className="font-medium">{row.original.resolvedByName}</div>
-            {row.original.resolutionNotes && <div className="text-[#6B7280]">{row.original.resolutionNotes}</div>}
+            {row.original.resolutionNotes && <div className="text-[#6B7280] dark:text-[#94A3B8]">{row.original.resolutionNotes}</div>}
           </div>
         ) : "-",
     },
@@ -1700,7 +1700,7 @@ export function StockRequestsPanel({
                 <Button
                   size="sm"
                   variant="outline"
-                  className="border-[#638773] text-[#638773] hover:bg-[#DDEBE3]"
+                  className="border-[#638773] dark:border-[#4F7862] text-[#638773] dark:text-[#86C7A3] hover:bg-[#DDEBE3] dark:hover:bg-[#1E3A2F]"
                   onClick={() => setResolveTarget({ req: row.original, decision: "DONE" })}
                 >
                   <CheckCircle2 className="mr-1 h-3.5 w-3.5" /> Selesai
@@ -1708,14 +1708,14 @@ export function StockRequestsPanel({
                 <Button
                   size="sm"
                   variant="outline"
-                  className="border-[#BB6D70] text-[#BB6D70] hover:bg-[#F4DFDF]"
+                  className="border-[#BB6D70] dark:border-[#8C4D51] text-[#BB6D70] dark:text-[#EA9B9E] hover:bg-[#F4DFDF] dark:hover:bg-[#3F2326]"
                   onClick={() => setResolveTarget({ req: row.original, decision: "REJECTED" })}
                 >
                   <XCircle className="mr-1 h-3.5 w-3.5" /> Tutup
                 </Button>
               </div>
             ) : (
-              <span className="text-xs text-[#9CA3AF]">Sudah diproses</span>
+              <span className="text-xs text-[#9CA3AF] dark:text-[#64748B]">Sudah diproses</span>
             ),
         }]
       : []),
@@ -1724,9 +1724,9 @@ export function StockRequestsPanel({
   return (
     <div className="space-y-2">
       <div className="flex items-center gap-2">
-        <h2 className="text-sm font-semibold text-[#1F2937]">{title}</h2>
+        <h2 className="text-sm font-semibold text-[#1F2937] dark:text-[#F1F5F9]">{title}</h2>
         {requests.some((r) => r.status === "PENDING") && (
-          <Badge className="bg-[#F4DFDF] text-[#BB6D70] border-none">
+          <Badge className="bg-[#F4DFDF] dark:bg-[#3F2326] text-[#BB6D70] dark:text-[#EA9B9E] border-none">
             {requests.filter((r) => r.status === "PENDING").length} Menunggu
           </Badge>
         )}
@@ -1829,12 +1829,12 @@ export function StockAndTransferView({
       header: "Status Stok",
       cell: ({ row }) => {
         if (row.original.locationCode === "GUDANG_BARANG_NG") {
-          return <Badge className="bg-[#F4DFDF] text-[#BB6D70] border-none">Karantina NG</Badge>;
+          return <Badge className="bg-[#F4DFDF] dark:bg-[#3F2326] text-[#BB6D70] dark:text-[#EA9B9E] border-none">Karantina NG</Badge>;
         }
         const low = row.original.availableQty <= row.original.minStock;
         return low
-          ? <Badge className="bg-[#F5E7D4] text-[#C28B50] border-none">Stok Minimum!</Badge>
-          : <Badge className="bg-[#DDEBE3] text-[#638773] border-none">Aman</Badge>;
+          ? <Badge className="bg-[#F5E7D4] dark:bg-[#3B2F1D] text-[#C28B50] dark:text-[#E5B87B] border-none">Stok Minimum!</Badge>
+          : <Badge className="bg-[#DDEBE3] dark:bg-[#1E3A2F] text-[#638773] dark:text-[#86C7A3] border-none">Aman</Badge>;
       },
     },
     ...(canRequestStock
@@ -1847,11 +1847,11 @@ export function StockAndTransferView({
               (row.original.locationCode !== "STOK_ONLINE_A" &&
                 row.original.locationCode !== "STOK_ONLINE_B")
             ) {
-              return <span className="text-xs text-[#9CA3AF]">-</span>;
+              return <span className="text-xs text-[#9CA3AF] dark:text-[#64748B]">-</span>;
             }
             if (pendingRestockProductIds.has(row.original.itemId)) {
               return (
-                <Badge className="bg-[#F5E7D4] text-[#C28B50] border-none">
+                <Badge className="bg-[#F5E7D4] dark:bg-[#3B2F1D] text-[#C28B50] dark:text-[#E5B87B] border-none">
                   Menunggu Restock
                 </Badge>
               );
@@ -1860,7 +1860,7 @@ export function StockAndTransferView({
               <Button
                 size="sm"
                 variant="outline"
-                className="border-[#526D9B] text-[#526D9B] hover:bg-[#EFF4FB]"
+                className="border-[#526D9B] dark:border-[#7C9CD1] text-[#526D9B] dark:text-[#93B4E6] hover:bg-[#EFF4FB] dark:hover:bg-[#243248]"
                 onClick={() => setRestockTarget(row.original)}
               >
                 <Send className="mr-1 h-3.5 w-3.5" /> Ajukan Restock
@@ -1882,7 +1882,7 @@ export function StockAndTransferView({
       id: "status",
       header: "Status",
       cell: ({ row }) => (
-        <Badge className={row.original.status === "CANCELLED" ? "bg-[#F4DFDF] text-[#BB6D70] border-none" : "bg-[#DDEBE3] text-[#638773] border-none"}>
+        <Badge className={row.original.status === "CANCELLED" ? "bg-[#F4DFDF] dark:bg-[#3F2326] text-[#BB6D70] dark:text-[#EA9B9E] border-none" : "bg-[#DDEBE3] dark:bg-[#1E3A2F] text-[#638773] dark:text-[#86C7A3] border-none"}>
           {row.original.status === "CANCELLED" ? "Dibatalkan" : "Posted"}
         </Badge>
       ),
@@ -1893,12 +1893,12 @@ export function StockAndTransferView({
           header: "Aksi",
           cell: ({ row }: { row: { original: StockTransferDTO } }) =>
             row.original.status === "CANCELLED" ? (
-              <span className="text-xs text-[#9CA3AF]">Dibatalkan</span>
+              <span className="text-xs text-[#9CA3AF] dark:text-[#64748B]">Dibatalkan</span>
             ) : (
               <Button
                 size="sm"
                 variant="outline"
-                className="border-[#BB6D70] text-[#BB6D70] hover:bg-[#F4DFDF]"
+                className="border-[#BB6D70] dark:border-[#8C4D51] text-[#BB6D70] dark:text-[#EA9B9E] hover:bg-[#F4DFDF] dark:hover:bg-[#3F2326]"
                 onClick={() => setCancelTarget(row.original)}
               >
                 <Ban className="mr-1 h-3.5 w-3.5" /> Batalkan
@@ -1917,7 +1917,7 @@ export function StockAndTransferView({
         <div className="flex items-center gap-1.5">
           <span>{row.original.refNumber}</span>
           {row.original.refType === "REVERSAL" && (
-            <Badge className="bg-[#F4DFDF] text-[#BB6D70] border-none text-[10px]">REVERSAL</Badge>
+            <Badge className="bg-[#F4DFDF] dark:bg-[#3F2326] text-[#BB6D70] dark:text-[#EA9B9E] border-none text-[10px]">REVERSAL</Badge>
           )}
         </div>
       ),
@@ -1928,7 +1928,7 @@ export function StockAndTransferView({
       accessorKey: "direction",
       header: "Arah",
       cell: ({ row }) => (
-        <Badge className={row.original.direction === "IN" ? "bg-[#DDEBE3] text-[#638773] border-none" : "bg-[#F4DFDF] text-[#BB6D70] border-none"}>
+        <Badge className={row.original.direction === "IN" ? "bg-[#DDEBE3] dark:bg-[#1E3A2F] text-[#638773] dark:text-[#86C7A3] border-none" : "bg-[#F4DFDF] dark:bg-[#3F2326] text-[#BB6D70] dark:text-[#EA9B9E] border-none"}>
           {row.original.direction === "IN" ? `+${row.original.qty}` : `-${row.original.qty}`}
         </Badge>
       ),
@@ -1939,21 +1939,21 @@ export function StockAndTransferView({
   return (
     <div className="space-y-6">
       {canTransfer && (
-        <Card className="border-[#E5E7EB] shadow-none">
+        <Card className="border-[#E5E7EB] dark:border-[#334155] shadow-none">
           <CardHeader><CardTitle className="text-base">Transfer Stok Gudang OK ke Gudang Online</CardTitle></CardHeader>
           <CardContent>
             <form onSubmit={handleTransfer} className="grid grid-cols-1 md:grid-cols-4 gap-4">
               <div><Label>Tanggal Transfer</Label><Input type="date" value={transferDate} onChange={(e) => setTransferDate(e.target.value)} required /></div>
               <div>
                 <Label>Gudang Tujuan</Label>
-                <select value={toLocation} onChange={(e) => setToLocation(e.target.value as "STOK_ONLINE_A" | "STOK_ONLINE_B")} className="w-full h-9 rounded-md border border-[#E5E7EB] bg-white px-3 text-sm">
+                <select value={toLocation} onChange={(e) => setToLocation(e.target.value as "STOK_ONLINE_A" | "STOK_ONLINE_B")} className="w-full h-9 rounded-md border border-[#E5E7EB] dark:border-[#334155] bg-white dark:bg-[#0F172A] dark:text-[#F1F5F9] px-3 text-sm">
                   <option value="STOK_ONLINE_A">Stok Online A</option>
                   <option value="STOK_ONLINE_B">Stok Online B</option>
                 </select>
               </div>
               <div>
                 <Label>Produk</Label>
-                <select value={productId} onChange={(e) => setProductId(e.target.value)} className="w-full h-9 rounded-md border border-[#E5E7EB] bg-white px-3 text-sm">
+                <select value={productId} onChange={(e) => setProductId(e.target.value)} className="w-full h-9 rounded-md border border-[#E5E7EB] dark:border-[#334155] bg-white dark:bg-[#0F172A] dark:text-[#F1F5F9] px-3 text-sm">
                   {products.map((p) => <option key={p.id} value={p.id}>{p.code} {"\u2014"} {p.name} [{p.onlineChannel}]</option>)}
                 </select>
               </div>
@@ -1964,7 +1964,7 @@ export function StockAndTransferView({
         </Card>
       )}
       <div className="space-y-2">
-        <h2 className="text-sm font-semibold text-[#1F2937]">Saldo Stok Per Lokasi</h2>
+        <h2 className="text-sm font-semibold text-[#1F2937] dark:text-[#F1F5F9]">Saldo Stok Per Lokasi</h2>
         <DataTable columns={balCols} data={balances} total={balances.length} page={1} pageSize={50} />
       </div>
       {stockRequests && (canResolveStockRequest || canRequestStock || stockRequests.length > 0) && (
@@ -1976,13 +1976,13 @@ export function StockAndTransferView({
       )}
       {(transfers.length > 0 || canCancelTransfer) && (
         <div className="space-y-2">
-          <h2 className="text-sm font-semibold text-[#1F2937]">Riwayat Transfer Stok Online</h2>
+          <h2 className="text-sm font-semibold text-[#1F2937] dark:text-[#F1F5F9]">Riwayat Transfer Stok Online</h2>
           <DataTable columns={transferCols} data={transfers} total={transfers.length} page={1} pageSize={20} />
         </div>
       )}
       {transfers.length > 0 && (
         <div className="space-y-2">
-          <h2 className="text-sm font-semibold text-[#1F2937]">Riwayat Inventory Movement (Kartu Stok)</h2>
+          <h2 className="text-sm font-semibold text-[#1F2937] dark:text-[#F1F5F9]">Riwayat Inventory Movement (Kartu Stok)</h2>
           <DataTable columns={movCols} data={movements} total={movements.length} page={1} pageSize={20} />
         </div>
       )}
@@ -2140,7 +2140,7 @@ export function SalesEntryAndListView({
           accessorKey: "channel",
           header: "Gudang",
           cell: ({ row }: { row: { original: SaleDTO } }) => (
-            <Badge variant="outline" className="bg-[#E8EEF8] text-[#526D9B] border-none">
+            <Badge variant="outline" className="bg-[#E8EEF8] dark:bg-[#243248] text-[#526D9B] dark:text-[#93B4E6] border-none">
               {formatLabel(row.original.channel)}
             </Badge>
           ),
@@ -2154,7 +2154,7 @@ export function SalesEntryAndListView({
       accessorKey: "paymentStatus",
       header: "Pembayaran",
       cell: ({ row }) => (
-        <Badge className={row.original.paymentStatus === "PAID" ? "bg-[#DDEBE3] text-[#638773] border-none" : "bg-[#F5E7D4] text-[#C28B50] border-none"}>
+        <Badge className={row.original.paymentStatus === "PAID" ? "bg-[#DDEBE3] dark:bg-[#1E3A2F] text-[#638773] dark:text-[#86C7A3] border-none" : "bg-[#F5E7D4] dark:bg-[#3B2F1D] text-[#C28B50] dark:text-[#E5B87B] border-none"}>
           {formatLabel(row.original.paymentStatus)}
         </Badge>
       ),
@@ -2165,7 +2165,7 @@ export function SalesEntryAndListView({
       cell: ({ row }) => {
         const isCancelled = row.original.status === "CANCELLED" || row.original.orderStatus === "CANCELLED";
         return (
-          <Badge className={isCancelled ? "bg-[#F4DFDF] text-[#BB6D70] border-none" : "bg-[#DDEBE3] text-[#638773] border-none"}>
+          <Badge className={isCancelled ? "bg-[#F4DFDF] dark:bg-[#3F2326] text-[#BB6D70] dark:text-[#EA9B9E] border-none" : "bg-[#DDEBE3] dark:bg-[#1E3A2F] text-[#638773] dark:text-[#86C7A3] border-none"}>
             {isCancelled ? "Dibatalkan" : "Aktif"}
           </Badge>
         );
@@ -2178,7 +2178,7 @@ export function SalesEntryAndListView({
           cell: ({ row }: { row: { original: SaleDTO } }) => {
             const isCancelled = row.original.status === "CANCELLED" || row.original.orderStatus === "CANCELLED";
             if (isCancelled) {
-              return <Badge className="bg-[#F4DFDF] text-[#BB6D70] border-none">Dibatalkan</Badge>;
+              return <Badge className="bg-[#F4DFDF] dark:bg-[#3F2326] text-[#BB6D70] dark:text-[#EA9B9E] border-none">Dibatalkan</Badge>;
             }
             return (
               <select
@@ -2191,7 +2191,7 @@ export function SalesEntryAndListView({
                     router.refresh();
                   }
                 }}
-                className="h-8 rounded border border-[#E5E7EB] bg-white px-2 text-xs"
+                className="h-8 rounded border border-[#E5E7EB] dark:border-[#334155] bg-white dark:bg-[#0F172A] dark:text-[#F1F5F9] px-2 text-xs"
               >
                 <option value="PENDING">Menunggu</option>
                 <option value="PACKED">Dikemas</option>
@@ -2214,7 +2214,7 @@ export function SalesEntryAndListView({
                 href={`/print/faktur/${row.original.id}`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex h-8 items-center justify-center rounded-md border border-[#526D9B] bg-white px-2.5 text-xs font-medium text-[#526D9B] transition-colors hover:bg-[#EFF4FB]"
+                className="inline-flex h-8 items-center justify-center rounded-md border border-[#526D9B] dark:border-[#7C9CD1] bg-white dark:bg-[#1E293B] px-2.5 text-xs font-medium text-[#526D9B] dark:text-[#93B4E6] transition-colors hover:bg-[#EFF4FB] dark:hover:bg-[#243248]"
               >
                 <Printer className="mr-1 h-3.5 w-3.5" /> Cetak
               </a>
@@ -2224,7 +2224,7 @@ export function SalesEntryAndListView({
               return (
                 <div className="flex flex-wrap items-center gap-2">
                   {printButton}
-                  <span className="text-xs text-[#9CA3AF]">Dibatalkan</span>
+                  <span className="text-xs text-[#9CA3AF] dark:text-[#64748B]">Dibatalkan</span>
                 </div>
               );
             }
@@ -2235,7 +2235,7 @@ export function SalesEntryAndListView({
                   <Button
                     size="sm"
                     variant="outline"
-                    className="border-[#BB6D70] text-[#BB6D70] hover:bg-[#F4DFDF]"
+                    className="border-[#BB6D70] dark:border-[#8C4D51] text-[#BB6D70] dark:text-[#EA9B9E] hover:bg-[#F4DFDF] dark:hover:bg-[#3F2326]"
                     onClick={() => setCancelTarget(row.original)}
                   >
                     <Ban className="mr-1 h-3.5 w-3.5" /> Batalkan
@@ -2248,7 +2248,7 @@ export function SalesEntryAndListView({
                 return (
                   <div className="flex flex-wrap items-center gap-2">
                     {printButton}
-                    <Badge className="bg-[#F5E7D4] text-[#C28B50] border-none">Menunggu ACC</Badge>
+                    <Badge className="bg-[#F5E7D4] dark:bg-[#3B2F1D] text-[#C28B50] dark:text-[#E5B87B] border-none">Menunggu ACC</Badge>
                   </div>
                 );
               }
@@ -2258,7 +2258,7 @@ export function SalesEntryAndListView({
                   <Button
                     size="sm"
                     variant="outline"
-                    className="border-[#C28B50] text-[#9A6B38] hover:bg-[#FDF8F1]"
+                    className="border-[#C28B50] dark:border-[#9A6B38] text-[#9A6B38] dark:text-[#E5B87B] hover:bg-[#FDF8F1] dark:hover:bg-[#3B2F1D]"
                     onClick={() => setRequestTarget(row.original)}
                   >
                     <Send className="mr-1 h-3.5 w-3.5" /> Ajukan Batal
@@ -2266,7 +2266,7 @@ export function SalesEntryAndListView({
                 </div>
               );
             }
-            return printButton ?? <span className="text-xs text-[#9CA3AF]">-</span>;
+            return printButton ?? <span className="text-xs text-[#9CA3AF] dark:text-[#64748B]">-</span>;
           },
         }]
       : []),
@@ -2275,7 +2275,7 @@ export function SalesEntryAndListView({
   return (
     <div className="space-y-6">
       {showForm && (
-        <Card className="border-[#E5E7EB] shadow-none">
+        <Card className="border-[#E5E7EB] dark:border-[#334155] shadow-none">
           <CardHeader><CardTitle className="text-base">Input Transaksi Penjualan ({formatLabel(channel)})</CardTitle></CardHeader>
           <CardContent>
             <form onSubmit={handleSale} className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -2283,7 +2283,7 @@ export function SalesEntryAndListView({
               {channel === "OFFLINE" ? (
                 <div>
                   <Label>Pelanggan (Master)</Label>
-                  <select value={customerId} onChange={(e) => setCustomerId(e.target.value)} className="w-full h-9 rounded-md border border-[#E5E7EB] bg-white px-3 text-sm">
+                  <select value={customerId} onChange={(e) => setCustomerId(e.target.value)} className="w-full h-9 rounded-md border border-[#E5E7EB] dark:border-[#334155] bg-white dark:bg-[#0F172A] dark:text-[#F1F5F9] px-3 text-sm">
                     {customers?.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
                   </select>
                 </div>
@@ -2294,7 +2294,7 @@ export function SalesEntryAndListView({
                     <select
                       value={customerName}
                       onChange={(e) => setCustomerName(e.target.value)}
-                      className="w-full h-9 rounded-md border border-[#E5E7EB] bg-white px-3 text-sm"
+                      className="w-full h-9 rounded-md border border-[#E5E7EB] dark:border-[#334155] bg-white dark:bg-[#0F172A] dark:text-[#F1F5F9] px-3 text-sm"
                       required
                     >
                       {activeMarketplaces.length === 0 ? (
@@ -2319,7 +2319,7 @@ export function SalesEntryAndListView({
                     const p = products.find((x) => x.id === id);
                     if (p) setUnitPrice(String(p.defaultPrice));
                   }}
-                  className="w-full h-9 rounded-md border border-[#E5E7EB] bg-white px-3 text-sm"
+                  className="w-full h-9 rounded-md border border-[#E5E7EB] dark:border-[#334155] bg-white dark:bg-[#0F172A] dark:text-[#F1F5F9] px-3 text-sm"
                 >
                   {products.map((p) => <option key={p.id} value={p.id}>{p.code} {"\u2014"} {p.name} ({formatRupiah(p.defaultPrice)})</option>)}
                 </select>
@@ -2332,7 +2332,7 @@ export function SalesEntryAndListView({
               {channel === "OFFLINE" && (
                 <div><Label>Pembayaran Awal / DP (Rp)</Label><CurrencyInput value={initialPayment} onValueChange={(v) => setInitialPayment(String(v))} /></div>
               )}
-              <div className="md:col-span-3 flex items-center justify-between gap-4"><span className="text-sm text-[#4B5563]">{channel === "OFFLINE" ? "Total Faktur" : "Total Bersih"}: <strong>Rp {(Number(qty || 0) * Number(unitPrice || 0)).toLocaleString("id-ID")}</strong></span><Button type="submit" className="bg-[#526D9B]">Posting Penjualan</Button></div>
+              <div className="md:col-span-3 flex items-center justify-between gap-4"><span className="text-sm text-[#4B5563] dark:text-[#CBD5E1]">{channel === "OFFLINE" ? "Total Faktur" : "Total Bersih"}: <strong>Rp {(Number(qty || 0) * Number(unitPrice || 0)).toLocaleString("id-ID")}</strong></span><Button type="submit" className="bg-[#526D9B]">Posting Penjualan</Button></div>
             </form>
           </CardContent>
         </Card>
@@ -2427,7 +2427,7 @@ export function ReceivablesAndPaymentView({
     { accessorKey: "customerName", header: "Pelanggan" },
     { accessorKey: "totalAmount", header: "Total Tagihan", cell: ({ row }) => formatRupiah(row.original.totalAmount) },
     { accessorKey: "paidAmount", header: "Sudah Dibayar", cell: ({ row }) => formatRupiah(row.original.paidAmount) },
-    { accessorKey: "remainingAmount", header: "Sisa Piutang", cell: ({ row }) => <span className="font-semibold text-[#BB6D70]">{formatRupiah(row.original.remainingAmount)}</span> },
+    { accessorKey: "remainingAmount", header: "Sisa Piutang", cell: ({ row }) => <span className="font-semibold text-[#BB6D70] dark:text-[#EA9B9E]">{formatRupiah(row.original.remainingAmount)}</span> },
   ];
 
   const payCols: ColumnDef<PaymentDTO>[] = [
@@ -2445,7 +2445,7 @@ export function ReceivablesAndPaymentView({
             <Button
               size="sm"
               variant="outline"
-              className="border-[#BB6D70] text-[#BB6D70] hover:bg-[#F4DFDF]"
+              className="border-[#BB6D70] dark:border-[#8C4D51] text-[#BB6D70] dark:text-[#EA9B9E] hover:bg-[#F4DFDF] dark:hover:bg-[#3F2326]"
               onClick={() => setDeleteTarget(row.original)}
             >
               <Trash2 className="mr-1 h-3.5 w-3.5" /> Hapus
@@ -2458,7 +2458,7 @@ export function ReceivablesAndPaymentView({
   return (
     <div className="space-y-6">
       {receivables.length > 0 && (
-        <Card className="border-[#E5E7EB] shadow-none">
+        <Card className="border-[#E5E7EB] dark:border-[#334155] shadow-none">
           <CardHeader><CardTitle className="text-base">Catat Pelunasan / Cicilan Piutang</CardTitle></CardHeader>
           <CardContent>
             <form onSubmit={handlePay} className="grid grid-cols-1 md:grid-cols-4 gap-4">
@@ -2472,7 +2472,7 @@ export function ReceivablesAndPaymentView({
                     const rec = receivables.find((r) => r.id === nextId);
                     if (rec) setAmount(String(rec.remainingAmount));
                   }}
-                  className="w-full h-9 rounded-md border border-[#E5E7EB] bg-white px-3 text-sm"
+                  className="w-full h-9 rounded-md border border-[#E5E7EB] dark:border-[#334155] bg-white dark:bg-[#0F172A] dark:text-[#F1F5F9] px-3 text-sm"
                 >
                   {receivables.map((r) => (
                     <option key={r.id} value={r.id}>{r.invoiceNumber} {"\u2014"} {r.customerName} (Sisa: {formatRupiah(r.remainingAmount)})</option>
@@ -2483,7 +2483,7 @@ export function ReceivablesAndPaymentView({
               <div><Label>Nominal Bayar (Rp)</Label><CurrencyInput value={amount} onValueChange={(v) => setAmount(String(v))} required /></div>
               <div>
                 <Label>Metode</Label>
-                <select value={method} onChange={(e) => setMethod(e.target.value as "TUNAI" | "TRANSFER_BANK" | "QRIS")} className="w-full h-9 rounded-md border border-[#E5E7EB] bg-white px-3 text-sm">
+                <select value={method} onChange={(e) => setMethod(e.target.value as "TUNAI" | "TRANSFER_BANK" | "QRIS")} className="w-full h-9 rounded-md border border-[#E5E7EB] dark:border-[#334155] bg-white dark:bg-[#0F172A] dark:text-[#F1F5F9] px-3 text-sm">
                   <option value="TRANSFER_BANK">Transfer Bank</option>
                   <option value="TUNAI">Tunai</option>
                   <option value="QRIS">QRIS</option>
@@ -2495,11 +2495,11 @@ export function ReceivablesAndPaymentView({
         </Card>
       )}
       <div className="space-y-2">
-        <h2 className="text-sm font-semibold text-[#1F2937]">Daftar Piutang Belum Lunas</h2>
+        <h2 className="text-sm font-semibold text-[#1F2937] dark:text-[#F1F5F9]">Daftar Piutang Belum Lunas</h2>
         <DataTable columns={recCols} data={receivables} total={receivables.length} page={1} pageSize={50} />
       </div>
       <div className="space-y-2">
-        <h2 className="text-sm font-semibold text-[#1F2937]">Riwayat Pembayaran Masuk</h2>
+        <h2 className="text-sm font-semibold text-[#1F2937] dark:text-[#F1F5F9]">Riwayat Pembayaran Masuk</h2>
         <DataTable columns={payCols} data={payments} total={payments.length} page={1} pageSize={30} />
       </div>
 
@@ -2590,7 +2590,7 @@ export function SalaryExpenseView({
             <Button
               size="sm"
               variant="outline"
-              className="border-[#BB6D70] text-[#BB6D70] hover:bg-[#F4DFDF]"
+              className="border-[#BB6D70] dark:border-[#8C4D51] text-[#BB6D70] dark:text-[#EA9B9E] hover:bg-[#F4DFDF] dark:hover:bg-[#3F2326]"
               onClick={() => setDeleteTarget(row.original)}
             >
               <Trash2 className="mr-1 h-3.5 w-3.5" /> Hapus
@@ -2602,7 +2602,7 @@ export function SalaryExpenseView({
 
   return (
     <div className="space-y-6">
-      <Card className="border-[#E5E7EB] shadow-none">
+      <Card className="border-[#E5E7EB] dark:border-[#334155] shadow-none">
         <CardHeader>
           <CardTitle className="text-base">Input Total Gaji Karyawan Per Bulan (Non-HPP)</CardTitle>
         </CardHeader>
@@ -2688,7 +2688,7 @@ export function ProfitReportView({ rows, period }: { rows: ProfitReportRowDTO[];
       accessorKey: "netProfit",
       header: "Profit Bersih",
       cell: ({ row }) => (
-        <span className={row.original.netProfit >= 0 ? "font-bold text-[#638773]" : "font-bold text-[#BB6D70]"}>
+        <span className={row.original.netProfit >= 0 ? "font-bold text-[#638773] dark:text-[#86C7A3]" : "font-bold text-[#BB6D70] dark:text-[#EA9B9E]"}>
           {formatRupiah(row.original.netProfit)}
         </span>
       ),
@@ -2705,10 +2705,45 @@ export function ProfitReportView({ rows, period }: { rows: ProfitReportRowDTO[];
         </div>
         <div className="flex gap-2">
           <Button asChild variant="outline" size="sm">
-            <a href={`/api/reports/export?period=${period}&format=csv`}><FileSpreadsheet className="mr-2 h-4 w-4 text-[#638773]" /> Export Excel (CSV)</a>
+            <a href={`/api/reports/export?period=${period}&format=csv`}><FileSpreadsheet className="mr-2 h-4 w-4 text-[#638773] dark:text-[#86C7A3]" /> Export Excel (CSV)</a>
           </Button>
           <Button asChild variant="outline" size="sm">
-            <a href={`/api/reports/export?period=${period}&format=pdf`} target="_blank" rel="noreferrer"><Printer className="mr-2 h-4 w-4 text-[#526D9B]" /> Export / Cetak PDF</a>
+            <a href={`/api/reports/export?period=${period}&format=pdf`} target="_blank" rel="noreferrer"><Printer className="mr-2 h-4 w-4 text-[#526D9B] dark:text-[#93B4E6]" /> Export / Cetak PDF</a>
+          </Button>
+        </div>
+      </div>
+      <DataTable columns={cols} data={rows} total={rows.length} page={1} pageSize={50} />
+    </div>
+  );
+}
+
+export function WarehouseOfflineReportView({
+  rows,
+  period,
+}: {
+  rows: WarehouseOfflineReportRowDTO[];
+  period: string;
+}) {
+  const cols: ColumnDef<WarehouseOfflineReportRowDTO>[] = [
+    { accessorKey: "periodLabel", header: "Periode" },
+    { accessorKey: "offlineSales", header: "Penjualan Offline", cell: ({ row }) => formatRupiah(row.original.offlineSales) },
+    { accessorKey: "rawMaterialPayments", header: "Pembayaran Bahan Mentah", cell: ({ row }) => formatRupiah(row.original.rawMaterialPayments) },
+  ];
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex gap-2">
+          <Button asChild variant={period === "DAILY" ? "default" : "outline"} size="sm"><a href="?period=DAILY">Harian</a></Button>
+          <Button asChild variant={period === "WEEKLY" ? "default" : "outline"} size="sm"><a href="?period=WEEKLY">Mingguan</a></Button>
+          <Button asChild variant={period === "MONTHLY" ? "default" : "outline"} size="sm"><a href="?period=MONTHLY">Bulanan</a></Button>
+        </div>
+        <div className="flex gap-2">
+          <Button asChild variant="outline" size="sm">
+            <a href={`/api/reports/export?period=${period}&format=csv&scope=offline`}><FileSpreadsheet className="mr-2 h-4 w-4 text-[#638773] dark:text-[#86C7A3]" /> Export Excel (CSV)</a>
+          </Button>
+          <Button asChild variant="outline" size="sm">
+            <a href={`/api/reports/export?period=${period}&format=pdf&scope=offline`} target="_blank" rel="noreferrer"><Printer className="mr-2 h-4 w-4 text-[#526D9B] dark:text-[#93B4E6]" /> Export / Cetak PDF</a>
           </Button>
         </div>
       </div>
@@ -2752,13 +2787,13 @@ export function UserListView({
     {
       accessorKey: "role",
       header: "Role Akses",
-      cell: ({ row }) => <Badge variant="outline" className="bg-[#E8EEF8] text-[#526D9B] border-none">{formatLabel(row.original.role)}</Badge>,
+      cell: ({ row }) => <Badge variant="outline" className="bg-[#E8EEF8] dark:bg-[#243248] text-[#526D9B] dark:text-[#93B4E6] border-none">{formatLabel(row.original.role)}</Badge>,
     },
     {
       accessorKey: "isActive",
       header: "Status",
       cell: ({ row }) => (
-        <Badge className={row.original.isActive ? "bg-[#DDEBE3] text-[#638773] border-none" : "bg-[#F4DFDF] text-[#BB6D70] border-none"}>
+        <Badge className={row.original.isActive ? "bg-[#DDEBE3] dark:bg-[#1E3A2F] text-[#638773] dark:text-[#86C7A3] border-none" : "bg-[#F4DFDF] dark:bg-[#3F2326] text-[#BB6D70] dark:text-[#EA9B9E] border-none"}>
           {row.original.isActive ? "Aktif" : "Nonaktif"}
         </Badge>
       ),
@@ -2786,7 +2821,7 @@ export function UserListView({
             <Button
               size="sm"
               variant="outline"
-              className="border-[#BB6D70] text-[#BB6D70] hover:bg-[#F4DFDF]"
+              className="border-[#BB6D70] dark:border-[#8C4D51] text-[#BB6D70] dark:text-[#EA9B9E] hover:bg-[#F4DFDF] dark:hover:bg-[#3F2326]"
               onClick={() => setDeleteTarget(row.original)}
             >
               <Trash2 className="mr-1 h-3.5 w-3.5" /> Hapus
@@ -2799,7 +2834,7 @@ export function UserListView({
 
   return (
     <div className="space-y-6">
-      <Card className="border-[#E5E7EB] shadow-none">
+      <Card className="border-[#E5E7EB] dark:border-[#334155] shadow-none">
         <CardHeader><CardTitle className="text-base">Tambah Pengguna &amp; Hak Akses Baru</CardTitle></CardHeader>
         <CardContent>
           <form onSubmit={handleCreate} className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -2809,7 +2844,7 @@ export function UserListView({
             <div><Label>Password Awal</Label><Input type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Minimal 6 karakter" required /></div>
             <div>
               <Label>Role / Jabatan</Label>
-              <select value={role} onChange={(e) => setRole(e.target.value as "ADMIN_GUDANG" | "ADMIN_ONLINE_A" | "ADMIN_ONLINE_B" | "BOSS")} className="w-full h-9 rounded-md border border-[#E5E7EB] bg-white px-3 text-sm">
+              <select value={role} onChange={(e) => setRole(e.target.value as "ADMIN_GUDANG" | "ADMIN_ONLINE_A" | "ADMIN_ONLINE_B" | "BOSS")} className="w-full h-9 rounded-md border border-[#E5E7EB] dark:border-[#334155] bg-white dark:bg-[#0F172A] dark:text-[#F1F5F9] px-3 text-sm">
                 <option value="ADMIN_GUDANG">Admin Gudang (Pabrik, Stok &amp; Offline)</option>
                 <option value="ADMIN_ONLINE_A">Admin Online A</option>
                 <option value="ADMIN_ONLINE_B">Admin Online B</option>
@@ -2817,7 +2852,7 @@ export function UserListView({
               </select>
             </div>
             <div className="flex items-end justify-end">
-              <Button type="submit" disabled={submitting} className="bg-[#526D9B] hover:bg-[#435b84]">
+              <Button type="submit" disabled={submitting} className="bg-[#526D9B] hover:bg-[#435b84] dark:hover:bg-[#6482B5]">
                 <Plus className="mr-2 h-4 w-4" /> Simpan Pengguna
               </Button>
             </div>
@@ -2903,11 +2938,11 @@ export function OnlineSalesReadOnlyView({
 
   const orderStatusClass = (status: SaleDTO["orderStatus"]) => {
     switch (status) {
-      case "COMPLETED": return "bg-[#DDEBE3] text-[#638773] border-none";
+      case "COMPLETED": return "bg-[#DDEBE3] dark:bg-[#1E3A2F] text-[#638773] dark:text-[#86C7A3] border-none";
       case "SHIPPED":
-      case "PACKED": return "bg-[#E8EEF8] text-[#526D9B] border-none";
-      case "CANCELLED": return "bg-[#F4DFDF] text-[#BB6D70] border-none";
-      default: return "bg-[#F5E7D4] text-[#C28B50] border-none";
+      case "PACKED": return "bg-[#E8EEF8] dark:bg-[#243248] text-[#526D9B] dark:text-[#93B4E6] border-none";
+      case "CANCELLED": return "bg-[#F4DFDF] dark:bg-[#3F2326] text-[#BB6D70] dark:text-[#EA9B9E] border-none";
+      default: return "bg-[#F5E7D4] dark:bg-[#3B2F1D] text-[#C28B50] dark:text-[#E5B87B] border-none";
     }
   };
 
@@ -2918,7 +2953,7 @@ export function OnlineSalesReadOnlyView({
       accessorKey: "channel",
       header: "Gudang",
       cell: ({ row }) => (
-        <Badge variant="outline" className="bg-[#E8EEF8] text-[#526D9B] border-none">
+        <Badge variant="outline" className="bg-[#E8EEF8] dark:bg-[#243248] text-[#526D9B] dark:text-[#93B4E6] border-none">
           {formatLabel(row.original.channel)}
         </Badge>
       ),
@@ -2950,8 +2985,8 @@ export function OnlineSalesReadOnlyView({
         <Badge
           className={
             row.original.paymentStatus === "PAID"
-              ? "bg-[#DDEBE3] text-[#638773] border-none"
-              : "bg-[#F5E7D4] text-[#C28B50] border-none"
+              ? "bg-[#DDEBE3] dark:bg-[#1E3A2F] text-[#638773] dark:text-[#86C7A3] border-none"
+              : "bg-[#F5E7D4] dark:bg-[#3B2F1D] text-[#C28B50] dark:text-[#E5B87B] border-none"
           }
         >
           {formatLabel(row.original.paymentStatus)}
@@ -3049,7 +3084,7 @@ export function MarketplaceCategoryView({
             <Button
               size="sm"
               variant="outline"
-              className="border-[#BB6D70] text-[#BB6D70] hover:bg-[#F4DFDF]"
+              className="border-[#BB6D70] dark:border-[#8C4D51] text-[#BB6D70] dark:text-[#EA9B9E] hover:bg-[#F4DFDF] dark:hover:bg-[#3F2326]"
               onClick={() => setDeleteTarget(row.original)}
             >
               <Trash2 className="mr-1 h-3.5 w-3.5" /> Hapus
@@ -3062,7 +3097,7 @@ export function MarketplaceCategoryView({
 
   return (
     <div className="space-y-6">
-      <Card className="border-[#E5E7EB] shadow-none">
+      <Card className="border-[#E5E7EB] dark:border-[#334155] shadow-none">
         <CardHeader><CardTitle className="text-base">Tambah Jenis Marketplace</CardTitle></CardHeader>
         <CardContent>
           <form onSubmit={handleAdd} className="flex gap-3">

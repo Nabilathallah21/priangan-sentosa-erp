@@ -38,7 +38,8 @@ export async function GET(req: NextRequest) {
       );
     }
 
-    requirePermission(session.user.role, "reports", "export");
+    const role = session.user.role;
+    requirePermission(role, "reports", "export");
     authorized = true;
 
     const rawPeriod = (req.nextUrl.searchParams.get("period") ?? "MONTHLY").toUpperCase();
@@ -58,10 +59,87 @@ export async function GET(req: NextRequest) {
       );
     }
 
+    const requestedScope = (req.nextUrl.searchParams.get("scope") ?? "").toLowerCase();
+    const isOfflineWarehouseExport =
+      role === "ADMIN_GUDANG" || (role === "BOSS" && requestedScope === "offline");
+    const printedBy = escapeHtml(session.user.name ?? session.user.username ?? "-");
+
+    if (isOfflineWarehouseExport) {
+      const rows = await getContainer().erpService.getWarehouseOfflineReport(period);
+
+      if (rawFormat === "pdf") {
+        const html = `<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Laporan Gudang & Penjualan Offline PT Priangan Sentosa</title>
+<style>
+  body { font-family: Arial, sans-serif; padding: 24px; color: #1F2937; }
+  h1 { font-size: 18px; margin-bottom: 4px; }
+  p { font-size: 12px; color: #6B7280; margin-top: 0; }
+  .hint { margin-top: 12px; font-size: 11px; color: #526D9B; }
+  table { width: 100%; border-collapse: collapse; margin-top: 16px; font-size: 12px; }
+  th, td { border: 1px solid #E5E7EB; padding: 8px; text-align: right; }
+  th:first-child, td:first-child { text-align: left; }
+  th { background: #E8EEF8; color: #526D9B; }
+  @media print { .hint { display: none; } }
+</style>
+</head>
+<body>
+  <h1>PT Priangan Sentosa \u2014 Laporan Gudang & Penjualan Offline (${escapeHtml(period)})</h1>
+  <p>Dicetak oleh: ${printedBy} | Cakupan: Penjualan Offline & Pembayaran Bahan Mentah</p>
+  <table>
+    <thead><tr><th>Periode</th><th>Penjualan Offline (Rp)</th><th>Pembayaran Bahan Mentah (Rp)</th></tr></thead>
+    <tbody>
+      ${rows.map((r) => `<tr><td>${escapeHtml(r.periodLabel)}</td><td>${escapeHtml(r.offlineSales.toLocaleString("id-ID"))}</td><td>${escapeHtml(r.rawMaterialPayments.toLocaleString("id-ID"))}</td></tr>`).join("")}
+    </tbody>
+  </table>
+  <p class="hint">Tekan Ctrl + P untuk mencetak atau menyimpan sebagai PDF.</p>
+</body>
+</html>`;
+
+        return new NextResponse(html, {
+          headers: {
+            "Content-Type": "text/html; charset=utf-8",
+            "X-Content-Type-Options": "nosniff",
+            "Content-Security-Policy":
+              "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+            "Cache-Control": "no-store",
+          },
+        });
+      }
+
+      const csvLines = [
+        "Periode,Penjualan Offline (Rp),Pembayaran Bahan Mentah (Rp)",
+        ...rows.map((r) =>
+          [
+            csvCell(r.periodLabel),
+            csvCell(r.offlineSales),
+            csvCell(r.rawMaterialPayments),
+          ].join(",")
+        ),
+      ];
+
+      return new NextResponse(csvLines.join("\r\n"), {
+        headers: {
+          "Content-Type": "text/csv; charset=utf-8",
+          "X-Content-Type-Options": "nosniff",
+          "Cache-Control": "no-store",
+          "Content-Disposition": `attachment; filename="laporan-gudang-offline-${period.toLowerCase()}.csv"`,
+        },
+      });
+    }
+
+    if (role !== "BOSS") {
+      return NextResponse.json(
+        { ok: false, message: "Akses export ditolak." },
+        { status: 403 }
+      );
+    }
+
     const rows = await getContainer().erpService.getProfitReport(period);
 
     if (rawFormat === "pdf") {
-      const printedBy = escapeHtml(session.user.name ?? session.user.username ?? "-");
       const html = `<!DOCTYPE html>
 <html lang="id">
 <head>

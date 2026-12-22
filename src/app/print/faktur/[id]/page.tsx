@@ -15,13 +15,13 @@ function MessageView({
   backHref: string;
 }) {
   return (
-    <div className="flex min-h-screen items-center justify-center bg-[#F7F8FA] p-6">
-      <div className="w-full max-w-md rounded-lg border border-[#E5E7EB] bg-white p-6 text-center shadow-xs">
-        <h1 className="text-lg font-bold text-[#1F2937]">{title}</h1>
-        <p className="mt-2 text-sm text-[#6B7280]">{message}</p>
+    <div className="flex min-h-screen items-center justify-center bg-[#F7F8FA] p-6 dark:bg-background">
+      <div className="w-full max-w-md rounded-lg border border-[#E5E7EB] bg-white p-6 text-center shadow-xs dark:border-[#334155] dark:bg-[#1E293B]">
+        <h1 className="text-lg font-bold text-[#1F2937] dark:text-[#F1F5F9]">{title}</h1>
+        <p className="mt-2 text-sm text-[#6B7280] dark:text-[#94A3B8]">{message}</p>
         <Link
           href={backHref}
-          className="mt-5 inline-flex h-9 items-center justify-center rounded-md bg-[#526D9B] px-4 text-sm font-medium text-white hover:bg-[#435b84]"
+          className="mt-5 inline-flex h-9 items-center justify-center rounded-md bg-[#526D9B] px-4 text-sm font-medium text-white hover:bg-[#435b84] dark:hover:bg-[#6482B5]"
         >
           Kembali ke Transaksi
         </Link>

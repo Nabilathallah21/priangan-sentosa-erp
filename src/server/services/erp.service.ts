@@ -8,7 +8,7 @@ import {
 } from "@/server/repositories/contracts/erp.repositories";
 import { UserRepository } from "@/server/repositories/contracts/user.repository";
 import {
-  UserRole, StockLocationCode, SalesChannel, DashboardSummaryDTO, ProfitReportRowDTO, SaleDTO
+  UserRole, StockLocationCode, SalesChannel, DashboardSummaryDTO, ProfitReportRowDTO, WarehouseOfflineReportRowDTO, SaleDTO
 } from "@/types/dto";
 import { AppError } from "@/lib/errors";
 
@@ -1998,5 +1998,69 @@ export class ErpService {
     return Array.from(grouped.values())
       .map((r) => ({ ...r, netProfit: r.totalSales - r.rawMaterialPayments - r.salaryExpense }))
       .sort((a, b) => b.periodLabel.localeCompare(a.periodLabel));
+  }
+
+  async getWarehouseOfflineReport(
+    period: "DAILY" | "WEEKLY" | "MONTHLY"
+  ): Promise<WarehouseOfflineReportRowDTO[]> {
+    const [salesRes, receiptsRes] = await Promise.all([
+      this.salesRepo.listSales({ page: 1, pageSize: 1000 }),
+      this.opsRepo.listReceipts({ page: 1, pageSize: 1000 }),
+    ]);
+
+    const grouped = new Map<string, WarehouseOfflineReportRowDTO>();
+
+    const toJakartaDateKey = (value: string): string => {
+      if (!value) return "";
+      if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return value;
+      const parsed = new Date(value);
+      if (Number.isNaN(parsed.getTime())) return "";
+      return new Intl.DateTimeFormat("en-CA", {
+        timeZone: "Asia/Jakarta",
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+      }).format(parsed);
+    };
+
+    const getKey = (isoDate: string) => {
+      const dk = toJakartaDateKey(isoDate);
+      if (!dk) return "Tanggal Tidak Valid";
+      if (period === "DAILY") return dk;
+      if (period === "MONTHLY") return dk.slice(0, 7);
+      const week = Math.ceil(Number(dk.slice(8, 10)) / 7);
+      return `${dk.slice(0, 7)} (Minggu ${week})`;
+    };
+
+    for (const s of salesRes.items.filter(
+      (x) =>
+        x.channel === "OFFLINE" &&
+        x.orderStatus !== "CANCELLED" &&
+        x.status !== "CANCELLED"
+    )) {
+      const k = getKey(s.saleDate);
+      const row = grouped.get(k) ?? {
+        periodLabel: k,
+        offlineSales: 0,
+        rawMaterialPayments: 0,
+      };
+      row.offlineSales += s.totalAmount;
+      grouped.set(k, row);
+    }
+
+    for (const r of receiptsRes.items.filter((x) => x.status !== "CANCELLED")) {
+      const k = getKey(r.receiptDate);
+      const row = grouped.get(k) ?? {
+        periodLabel: k,
+        offlineSales: 0,
+        rawMaterialPayments: 0,
+      };
+      row.rawMaterialPayments += r.totalAmount;
+      grouped.set(k, row);
+    }
+
+    return Array.from(grouped.values()).sort((a, b) =>
+      b.periodLabel.localeCompare(a.periodLabel)
+    );
   }
 }

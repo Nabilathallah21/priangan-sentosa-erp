@@ -26,7 +26,7 @@ export default async function DashboardLayout({
   }
 
   return (
-    <div className="min-h-screen bg-[#F7F8FA]">
+    <div className="min-h-screen bg-[#F7F8FA] dark:bg-background">
       <AppSidebar role={session.user.role} userName={session.user.name ?? session.user.username} />
       <div className="lg:pl-64 flex flex-col min-h-screen">
         <AppHeader

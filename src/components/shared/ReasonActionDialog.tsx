@@ -81,7 +81,7 @@ export function ReasonActionDialog({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 dark:bg-black/60"
       role="dialog"
       aria-modal="true"
       onClick={() => {
@@ -89,19 +89,19 @@ export function ReasonActionDialog({
       }}
     >
       <div
-        className="w-full max-w-md rounded-xl border border-[#E5E7EB] bg-white p-5 shadow-lg"
+        className="w-full max-w-md rounded-xl border border-[#E5E7EB] bg-white p-5 shadow-lg dark:border-[#334155] dark:bg-[#1E293B]"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-3">
           <div className="space-y-1">
-            <h3 className="text-base font-semibold text-[#1F2937]">{title}</h3>
-            <p className="text-sm text-[#6B7280]">{description}</p>
+            <h3 className="text-base font-semibold text-[#1F2937] dark:text-[#F1F5F9]">{title}</h3>
+            <p className="text-sm text-[#6B7280] dark:text-[#94A3B8]">{description}</p>
           </div>
           <button
             type="button"
             onClick={onClose}
             disabled={submitting}
-            className="rounded-md p-1 text-[#6B7280] hover:bg-[#F3F4F6] hover:text-[#1F2937] disabled:opacity-50"
+            className="rounded-md p-1 text-[#6B7280] hover:bg-[#F3F4F6] hover:text-[#1F2937] dark:text-[#94A3B8] dark:hover:bg-[#334155] dark:hover:text-[#F1F5F9] disabled:opacity-50"
             aria-label="Tutup dialog"
           >
             <X className="h-4 w-4" />
@@ -109,16 +109,16 @@ export function ReasonActionDialog({
         </div>
 
         {noteHint && (
-          <div className="mt-4 flex items-start gap-2 rounded-lg border border-[#F5E7D4] bg-[#FDF8F1] p-3 text-xs text-[#9A6B38]">
-            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#C28B50]" />
+          <div className="mt-4 flex items-start gap-2 rounded-lg border border-[#F5E7D4] bg-[#FDF8F1] p-3 text-xs text-[#9A6B38] dark:border-[#5C462A] dark:bg-[#3B2F1D]/60 dark:text-[#E5B87B]">
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#C28B50] dark:text-[#E5B87B]" />
             <span>{noteHint}</span>
           </div>
         )}
 
         <form onSubmit={handleSubmit} className="mt-4 space-y-4">
           <div className="space-y-1.5">
-            <Label htmlFor="reason-action-input" className="text-xs font-medium text-[#374151]">
-              {reasonLabel} {requireReason ? <span className="text-[#BB6D70]">*</span> : "(Opsional)"}
+            <Label htmlFor="reason-action-input" className="text-xs font-medium text-[#374151] dark:text-[#CBD5E1]">
+              {reasonLabel} {requireReason ? <span className="text-[#BB6D70] dark:text-[#EA9B9E]">*</span> : "(Opsional)"}
             </Label>
             <textarea
               id="reason-action-input"
@@ -131,11 +131,11 @@ export function ReasonActionDialog({
               maxLength={300}
               placeholder={reasonPlaceholder}
               autoFocus
-              className="w-full rounded-md border border-[#E5E7EB] bg-white px-3 py-2 text-sm text-[#1F2937] placeholder:text-[#9CA3AF] focus:border-[#526D9B] focus:outline-none focus:ring-1 focus:ring-[#526D9B]"
+              className="w-full rounded-md border border-[#E5E7EB] bg-white px-3 py-2 text-sm text-[#1F2937] placeholder:text-[#9CA3AF] focus:border-[#526D9B] focus:outline-none focus:ring-1 focus:ring-[#526D9B] dark:border-[#334155] dark:bg-[#0F172A] dark:text-[#F1F5F9] dark:placeholder:text-[#64748B] dark:focus:border-[#7C9CD1] dark:focus:ring-[#7C9CD1]"
             />
             <div className="flex items-center justify-between text-xs">
-              <span className="text-[#BB6D70]">{error ?? ""}</span>
-              <span className="text-[#9CA3AF]">{reason.length}/300</span>
+              <span className="text-[#BB6D70] dark:text-[#EA9B9E]">{error ?? ""}</span>
+              <span className="text-[#9CA3AF] dark:text-[#64748B]">{reason.length}/300</span>
             </div>
           </div>
 

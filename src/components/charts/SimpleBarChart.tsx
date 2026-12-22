@@ -1,5 +1,7 @@
 "use client";
 
+import { useSyncExternalStore } from "react";
+import { useTheme } from "next-themes";
 import {
   ResponsiveContainer,
   BarChart,
@@ -11,6 +13,8 @@ import {
 } from "recharts";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { formatRupiah } from "@/lib/utils";
+
+const emptySubscribe = () => () => {};
 
 interface SimpleBarChartProps {
   title: string;
@@ -33,6 +37,21 @@ export function SimpleBarChart({
   valueLabel,
   unit,
 }: SimpleBarChartProps) {
+  const { resolvedTheme } = useTheme();
+  const isMounted = useSyncExternalStore(
+    emptySubscribe,
+    () => true,
+    () => false
+  );
+  const isDark = isMounted && resolvedTheme === "dark";
+
+  const gridColor = isDark ? "#334155" : "#E5E7EB";
+  const tickColor = isDark ? "#94A3B8" : "#6B7280";
+  const cursorFill = isDark ? "rgba(51, 65, 85, 0.35)" : "#F3F4F6";
+  const tooltipBg = isDark ? "#0F172A" : "#FFFFFF";
+  const tooltipBorder = isDark ? "#334155" : "#E5E7EB";
+  const tooltipText = isDark ? "#F1F5F9" : "#1F2937";
+
   const formatValue = (raw: unknown): string => {
     const num = Number(Array.isArray(raw) ? raw[0] : (raw ?? 0));
     if (Number.isNaN(num)) return String(raw ?? "");
@@ -44,9 +63,11 @@ export function SimpleBarChart({
   };
 
   return (
-    <Card className="border-[#E5E7EB] bg-white shadow-none">
+    <Card className="border-[#E5E7EB] bg-white shadow-none dark:border-[#334155] dark:bg-[#1E293B]">
       <CardHeader className="pb-2">
-        <CardTitle className="text-sm font-semibold text-[#1F2937]">{title}</CardTitle>
+        <CardTitle className="text-sm font-semibold text-[#1F2937] dark:text-[#F1F5F9]">
+          {title}
+        </CardTitle>
       </CardHeader>
       <CardContent className="h-64">
         <ResponsiveContainer width="100%" height="100%">
@@ -54,16 +75,16 @@ export function SimpleBarChart({
             data={data}
             margin={{ top: 8, right: 16, left: valueType === "currency" ? 8 : 0, bottom: 0 }}
           >
-            <CartesianGrid strokeDasharray="3 3" stroke="#E5E7EB" vertical={false} />
+            <CartesianGrid strokeDasharray="3 3" stroke={gridColor} vertical={false} />
             <XAxis
               dataKey={xKey}
-              tick={{ fontSize: 12, fill: "#6B7280" }}
+              tick={{ fontSize: 12, fill: tickColor }}
               tickLine={false}
-              axisLine={{ stroke: "#E5E7EB" }}
+              axisLine={{ stroke: gridColor }}
             />
             <YAxis
               width={valueType === "currency" ? 110 : 52}
-              tick={{ fontSize: 12, fill: "#6B7280" }}
+              tick={{ fontSize: 12, fill: tickColor }}
               tickLine={false}
               axisLine={false}
               tickFormatter={(val: number) =>
@@ -73,12 +94,16 @@ export function SimpleBarChart({
               }
             />
             <Tooltip
-              cursor={{ fill: "#F3F4F6" }}
+              cursor={{ fill: cursorFill }}
               contentStyle={{
                 borderRadius: "8px",
-                border: "1px solid #E5E7EB",
+                backgroundColor: tooltipBg,
+                border: `1px solid ${tooltipBorder}`,
+                color: tooltipText,
                 fontSize: "13px",
               }}
+              labelStyle={{ color: tooltipText, fontWeight: 600 }}
+              itemStyle={{ color: tooltipText }}
               formatter={(value, name) => [
                 formatValue(value),
                 valueLabel ?? String(name ?? yKey),

@@ -170,7 +170,15 @@ export async function queryMonthlySalaries() {
 export async function queryProfitReport(period: "DAILY" | "WEEKLY" | "MONTHLY" = "MONTHLY") {
   const user = await getSessionRole();
   requirePermission(user?.role, "reports", "view");
+  requirePermission(user?.role, "expenses", "view");
   return getContainer().erpService.getProfitReport(period);
+}
+
+export async function queryWarehouseOfflineReport(period: "DAILY" | "WEEKLY" | "MONTHLY" = "MONTHLY") {
+  const user = await getSessionRole();
+  requirePermission(user?.role, "reports", "view");
+  requirePermission(user?.role, "offline_sales", "view");
+  return getContainer().erpService.getWarehouseOfflineReport(period);
 }
 
 export async function queryAuditLogs(params: { page?: number; search?: string } = {}) {

@@ -10,7 +10,7 @@ export default async function OnlineADashboardPage() {
   const totalOmzet = activeSales.reduce((a, b) => a + b.totalAmount, 0);
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-bold text-[#1F2937]">Dashboard Admin Online A</h1>
+      <h1 className="text-2xl font-bold text-[#1F2937] dark:text-[#F1F5F9]">Dashboard Admin Online A</h1>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <StatCard title="Stok Tersedia Gudang A" value={`${totalUnit} Pcs`} subtitle="Gudang Online A" icon={Package} tone="sage" />
         <StatCard title="Total Penjualan Online A" value={formatRupiah(totalOmzet)} subtitle={`${activeSales.length} pesanan aktif tercatat`} icon={ShoppingCart} tone="blue" />

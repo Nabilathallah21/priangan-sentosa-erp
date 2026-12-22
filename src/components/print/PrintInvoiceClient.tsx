@@ -94,33 +94,33 @@ export function PrintInvoiceClient({
   const companyMetaLine = [company.phone, company.email].filter(Boolean).join(" • ");
 
   return (
-    <div className="min-h-screen bg-[#F3F4F6] py-6 px-4 print:min-h-0 print:bg-white print:p-0">
+    <div className="min-h-screen bg-[#F3F4F6] py-6 px-4 dark:bg-[#0F172A] print:min-h-0 print:bg-white print:p-0">
       <style>{pageCss}</style>
 
       {/* Toolbar kontrol cetak (disembunyikan saat print) */}
-      <div className="no-print mx-auto mb-5 flex max-w-[210mm] flex-wrap items-center justify-between gap-3 rounded-lg border border-[#E5E7EB] bg-white px-4 py-3 shadow-xs print:hidden">
+      <div className="no-print mx-auto mb-5 flex max-w-[210mm] flex-wrap items-center justify-between gap-3 rounded-lg border border-[#E5E7EB] bg-white px-4 py-3 shadow-xs dark:border-[#334155] dark:bg-[#1E293B] print:hidden">
         <div className="flex items-center gap-2">
           <Link
             href={backHref}
-            className="inline-flex h-9 items-center gap-1.5 rounded-md border border-[#E5E7EB] bg-white px-3 text-sm font-medium text-[#374151] hover:bg-[#F7F8FA]"
+            className="inline-flex h-9 items-center gap-1.5 rounded-md border border-[#E5E7EB] bg-white px-3 text-sm font-medium text-[#374151] hover:bg-[#F7F8FA] dark:border-[#334155] dark:bg-[#0F172A] dark:text-[#E2E8F0] dark:hover:bg-[#334155]"
           >
             <ArrowLeft className="h-4 w-4" />
             Kembali
           </Link>
-          <span className="hidden text-sm font-semibold text-[#1F2937] sm:inline">
+          <span className="hidden text-sm font-semibold text-[#1F2937] dark:text-[#F1F5F9] sm:inline">
             {sale.invoiceNumber}
           </span>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex rounded-md border border-[#E5E7EB] bg-[#F7F8FA] p-0.5">
+          <div className="inline-flex rounded-md border border-[#E5E7EB] bg-[#F7F8FA] p-0.5 dark:border-[#334155] dark:bg-[#0F172A]">
             <button
               type="button"
               onClick={() => setFormat("a4")}
               className={`inline-flex items-center gap-1.5 rounded px-2.5 py-1.5 text-xs font-medium transition-colors ${
                 format === "a4"
                   ? "bg-[#526D9B] text-white"
-                  : "text-[#4B5563] hover:text-[#1F2937]"
+                  : "text-[#4B5563] hover:text-[#1F2937] dark:text-[#94A3B8] dark:hover:text-[#F1F5F9]"
               }`}
             >
               <FileText className="h-3.5 w-3.5" />
@@ -132,7 +132,7 @@ export function PrintInvoiceClient({
               className={`inline-flex items-center gap-1.5 rounded px-2.5 py-1.5 text-xs font-medium transition-colors ${
                 format === "a5"
                   ? "bg-[#526D9B] text-white"
-                  : "text-[#4B5563] hover:text-[#1F2937]"
+                  : "text-[#4B5563] hover:text-[#1F2937] dark:text-[#94A3B8] dark:hover:text-[#F1F5F9]"
               }`}
             >
               <FileText className="h-3.5 w-3.5" />
@@ -144,7 +144,7 @@ export function PrintInvoiceClient({
               className={`inline-flex items-center gap-1.5 rounded px-2.5 py-1.5 text-xs font-medium transition-colors ${
                 format === "thermal"
                   ? "bg-[#526D9B] text-white"
-                  : "text-[#4B5563] hover:text-[#1F2937]"
+                  : "text-[#4B5563] hover:text-[#1F2937] dark:text-[#94A3B8] dark:hover:text-[#F1F5F9]"
               }`}
             >
               <Receipt className="h-3.5 w-3.5" />
@@ -155,7 +155,7 @@ export function PrintInvoiceClient({
           <Button
             type="button"
             onClick={() => window.print()}
-            className="h-9 bg-[#526D9B] text-white hover:bg-[#435b84]"
+            className="h-9 bg-[#526D9B] text-white hover:bg-[#435b84] dark:hover:bg-[#6482B5]"
           >
             <Printer className="mr-1.5 h-4 w-4" />
             Cetak / Simpan PDF
