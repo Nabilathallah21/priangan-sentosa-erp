@@ -57,6 +57,7 @@ export async function proxy(req: NextRequest) {
   if (
     pathname.startsWith("/gate") ||
     pathname.startsWith("/api/gate") ||
+    pathname.startsWith("/reset-password") ||
     pathname.startsWith("/_next") ||
     pathname === "/favicon.ico"
   ) {

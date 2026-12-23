@@ -48,13 +48,13 @@ export function BossResetRequestModal() {
       </button>
 
       {open && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 dark:bg-black/60">
-          <div className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-6 shadow-lg dark:border-[#334155] dark:bg-[#1E293B]">
+        <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-900/50 p-3 sm:p-4 dark:bg-black/60">
+          <div className="my-auto max-h-[90vh] w-full max-w-md overflow-y-auto rounded-xl border border-slate-200 bg-white p-4 sm:p-6 shadow-lg dark:border-[#334155] dark:bg-[#1E293B]">
             <div className="flex items-start justify-between gap-3">
               <div>
                 <h2 className="text-base font-semibold text-slate-900 dark:text-[#F1F5F9]">Request Reset Password</h2>
                 <p className="mt-1 text-xs text-slate-600 dark:text-[#94A3B8]">
-                  Link reset sekali pakai akan dikirim ke email BOSS (bukan ke email Anda).
+                  Permintaan akan masuk ke dashboard BOSS (dan dikirim ke email BOSS jika layanan email aktif).
                 </p>
               </div>
               <button
@@ -115,7 +115,7 @@ export function BossResetRequestModal() {
                   disabled={loading}
                   className="rounded-lg bg-blue-900 px-4 py-2 text-xs font-medium text-white hover:bg-blue-800 dark:bg-[#526D9B] dark:hover:bg-[#6482B5] disabled:opacity-60"
                 >
-                  {loading ? "Mengirim..." : "Kirim ke Email BOSS"}
+                  {loading ? "Mengirim..." : "Kirim Permintaan Reset"}
                 </button>
               </div>
             </form>

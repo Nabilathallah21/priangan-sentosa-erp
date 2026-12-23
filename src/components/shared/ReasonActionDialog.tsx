@@ -81,7 +81,7 @@ export function ReasonActionDialog({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 dark:bg-black/60"
+      className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/40 p-3 sm:p-4 dark:bg-black/60"
       role="dialog"
       aria-modal="true"
       onClick={() => {
@@ -89,7 +89,7 @@ export function ReasonActionDialog({
       }}
     >
       <div
-        className="w-full max-w-md rounded-xl border border-[#E5E7EB] bg-white p-5 shadow-lg dark:border-[#334155] dark:bg-[#1E293B]"
+        className="my-auto max-h-[90vh] w-full max-w-md overflow-y-auto rounded-xl border border-[#E5E7EB] bg-white p-4 sm:p-5 shadow-lg dark:border-[#334155] dark:bg-[#1E293B]"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-3">

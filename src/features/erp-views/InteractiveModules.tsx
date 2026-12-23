@@ -2332,7 +2332,7 @@ export function SalesEntryAndListView({
               {channel === "OFFLINE" && (
                 <div><Label>Pembayaran Awal / DP (Rp)</Label><CurrencyInput value={initialPayment} onValueChange={(v) => setInitialPayment(String(v))} /></div>
               )}
-              <div className="md:col-span-3 flex items-center justify-between gap-4"><span className="text-sm text-[#4B5563] dark:text-[#CBD5E1]">{channel === "OFFLINE" ? "Total Faktur" : "Total Bersih"}: <strong>Rp {(Number(qty || 0) * Number(unitPrice || 0)).toLocaleString("id-ID")}</strong></span><Button type="submit" className="bg-[#526D9B]">Posting Penjualan</Button></div>
+              <div className="md:col-span-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"><span className="text-sm text-[#4B5563] dark:text-[#CBD5E1]">{channel === "OFFLINE" ? "Total Faktur" : "Total Bersih"}: <strong>Rp {(Number(qty || 0) * Number(unitPrice || 0)).toLocaleString("id-ID")}</strong></span><Button type="submit" className="w-full sm:w-auto bg-[#526D9B]">Posting Penjualan</Button></div>
             </form>
           </CardContent>
         </Card>
@@ -2698,12 +2698,12 @@ export function ProfitReportView({ rows, period }: { rows: ProfitReportRowDTO[];
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <Button asChild variant={period === "DAILY" ? "default" : "outline"} size="sm"><a href="?period=DAILY">Harian</a></Button>
           <Button asChild variant={period === "WEEKLY" ? "default" : "outline"} size="sm"><a href="?period=WEEKLY">Mingguan</a></Button>
           <Button asChild variant={period === "MONTHLY" ? "default" : "outline"} size="sm"><a href="?period=MONTHLY">Bulanan</a></Button>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <Button asChild variant="outline" size="sm">
             <a href={`/api/reports/export?period=${period}&format=csv`}><FileSpreadsheet className="mr-2 h-4 w-4 text-[#638773] dark:text-[#86C7A3]" /> Export Excel (CSV)</a>
           </Button>
@@ -2733,12 +2733,12 @@ export function WarehouseOfflineReportView({
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <Button asChild variant={period === "DAILY" ? "default" : "outline"} size="sm"><a href="?period=DAILY">Harian</a></Button>
           <Button asChild variant={period === "WEEKLY" ? "default" : "outline"} size="sm"><a href="?period=WEEKLY">Mingguan</a></Button>
           <Button asChild variant={period === "MONTHLY" ? "default" : "outline"} size="sm"><a href="?period=MONTHLY">Bulanan</a></Button>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <Button asChild variant="outline" size="sm">
             <a href={`/api/reports/export?period=${period}&format=csv&scope=offline`}><FileSpreadsheet className="mr-2 h-4 w-4 text-[#638773] dark:text-[#86C7A3]" /> Export Excel (CSV)</a>
           </Button>

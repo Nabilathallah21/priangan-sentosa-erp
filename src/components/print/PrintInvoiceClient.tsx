@@ -280,7 +280,7 @@ export function PrintInvoiceClient({
         </article>
       ) : (
         <article
-          className={`mx-auto w-full max-w-[210mm] rounded-lg border border-[#E5E7EB] bg-white text-[#1F2937] shadow-sm print:max-w-none print:rounded-none print:border-0 print:p-0 print:shadow-none ${
+          className={`mx-auto w-full max-w-[210mm] overflow-x-auto rounded-lg border border-[#E5E7EB] bg-white text-[#1F2937] shadow-sm print:max-w-none print:overflow-visible print:rounded-none print:border-0 print:p-0 print:shadow-none ${
             format === "a5" ? "p-6 text-xs" : "p-9 text-sm"
           }`}
         >

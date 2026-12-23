@@ -71,14 +71,14 @@ export function DataTable<TData, TValue>({
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
 
   return (
-    <div className="space-y-3">
+    <div className="min-w-0 space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         {onSearchChange ? (
           <Input
             placeholder={searchPlaceholder}
             value={searchValue}
             onChange={(e) => onSearchChange(e.target.value)}
-            className="max-w-xs bg-white border-[#E5E7EB] dark:bg-[#1E293B] dark:border-[#334155] dark:text-[#F1F5F9] dark:placeholder:text-[#94A3B8]"
+            className="w-full sm:max-w-xs bg-white border-[#E5E7EB] dark:bg-[#1E293B] dark:border-[#334155] dark:text-[#F1F5F9] dark:placeholder:text-[#94A3B8]"
           />
         ) : (
           <div />
@@ -86,7 +86,7 @@ export function DataTable<TData, TValue>({
 
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button variant="outline" size="sm" className="gap-2 bg-white border-[#E5E7EB] dark:bg-[#1E293B] dark:border-[#334155] dark:text-[#F1F5F9] dark:hover:bg-[#334155]">
+            <Button variant="outline" size="sm" className="ml-auto gap-2 bg-white border-[#E5E7EB] dark:bg-[#1E293B] dark:border-[#334155] dark:text-[#F1F5F9] dark:hover:bg-[#334155]">
               <SlidersHorizontal className="h-3.5 w-3.5" />
               Kolom
             </Button>
@@ -108,13 +108,19 @@ export function DataTable<TData, TValue>({
         </DropdownMenu>
       </div>
 
-      <div className="rounded-xl border border-[#E5E7EB] bg-white overflow-hidden dark:border-[#334155] dark:bg-[#1E293B]">
+      {columns.length > 3 && (
+        <p className="text-[11px] text-[#6B7280] dark:text-[#94A3B8] sm:hidden">
+          Geser tabel ke samping untuk melihat semua kolom.
+        </p>
+      )}
+
+      <div className="min-w-0 rounded-xl border border-[#E5E7EB] bg-white overflow-hidden dark:border-[#334155] dark:bg-[#1E293B]">
         <Table>
           <TableHeader className="bg-[#F7F8FA] dark:bg-[#0F172A]/60">
             {table.getHeaderGroups().map((headerGroup) => (
               <TableRow key={headerGroup.id}>
                 {headerGroup.headers.map((header) => (
-                  <TableHead key={header.id} className="text-xs font-semibold text-[#1F2937] dark:text-[#CBD5E1]">
+                  <TableHead key={header.id} className="px-3 text-xs font-semibold text-[#1F2937] dark:text-[#CBD5E1]">
                     {header.isPlaceholder
                       ? null
                       : flexRender(header.column.columnDef.header, header.getContext())}
@@ -128,7 +134,7 @@ export function DataTable<TData, TValue>({
               table.getRowModel().rows.map((row) => (
                 <TableRow key={row.id} data-state={row.getIsSelected() && "selected"}>
                   {row.getVisibleCells().map((cell) => (
-                    <TableCell key={cell.id} className="text-sm text-[#1F2937] dark:text-[#E2E8F0]">
+                    <TableCell key={cell.id} className="px-3 py-2.5 text-xs sm:text-sm text-[#1F2937] dark:text-[#E2E8F0]">
                       {flexRender(cell.column.columnDef.cell, cell.getContext())}
                     </TableCell>
                   ))}
@@ -145,17 +151,17 @@ export function DataTable<TData, TValue>({
         </Table>
       </div>
 
-      <div className="flex items-center justify-between text-xs text-[#6B7280] dark:text-[#94A3B8]">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between text-xs text-[#6B7280] dark:text-[#94A3B8]">
         <span>
           Menampilkan {data.length} dari {total} data (Halaman {page} dari {totalPages})
         </span>
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center justify-end gap-1.5">
           <Button
             variant="outline"
             size="sm"
             disabled={page <= 1}
             onClick={() => onPageChange?.(page - 1)}
-            className="bg-white dark:bg-[#1E293B] dark:border-[#334155] dark:text-[#E2E8F0] dark:hover:bg-[#334155]"
+            className="h-9 px-3 sm:h-8 sm:px-2.5 bg-white dark:bg-[#1E293B] dark:border-[#334155] dark:text-[#E2E8F0] dark:hover:bg-[#334155]"
           >
             <ChevronLeft className="h-4 w-4" />
           </Button>
@@ -164,7 +170,7 @@ export function DataTable<TData, TValue>({
             size="sm"
             disabled={page >= totalPages}
             onClick={() => onPageChange?.(page + 1)}
-            className="bg-white dark:bg-[#1E293B] dark:border-[#334155] dark:text-[#E2E8F0] dark:hover:bg-[#334155]"
+            className="h-9 px-3 sm:h-8 sm:px-2.5 bg-white dark:bg-[#1E293B] dark:border-[#334155] dark:text-[#E2E8F0] dark:hover:bg-[#334155]"
           >
             <ChevronRight className="h-4 w-4" />
           </Button>

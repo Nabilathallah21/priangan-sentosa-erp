@@ -23,15 +23,15 @@ interface StatCardProps {
 export function StatCard({ title, value, subtitle, icon: Icon, tone = "blue" }: StatCardProps) {
   const colors = TONE_CLASSES[tone];
   return (
-    <Card className="border-[#E5E7EB] bg-white shadow-none dark:border-[#334155] dark:bg-[#1E293B]">
-      <CardContent className="p-5 flex items-start justify-between gap-4">
-        <div className="space-y-1">
+    <Card className="min-w-0 border-[#E5E7EB] bg-white shadow-none dark:border-[#334155] dark:bg-[#1E293B]">
+      <CardContent className="p-4 sm:p-5 flex items-start justify-between gap-3 sm:gap-4">
+        <div className="min-w-0 space-y-1">
           <p className="text-xs font-medium text-[#6B7280] dark:text-[#94A3B8]">{title}</p>
-          <p className="text-2xl font-bold tracking-tight text-[#1F2937] dark:text-[#F1F5F9]">{value}</p>
+          <p className="text-xl sm:text-2xl font-bold tracking-tight break-words text-[#1F2937] dark:text-[#F1F5F9]">{value}</p>
           {subtitle && <p className="text-xs text-[#6B7280] dark:text-[#94A3B8]">{subtitle}</p>}
         </div>
-        <div className={cn("flex h-10 w-10 shrink-0 items-center justify-center rounded-lg", colors.bg, colors.text)}>
-          <Icon className="h-5 w-5" />
+        <div className={cn("flex h-9 w-9 sm:h-10 sm:w-10 shrink-0 items-center justify-center rounded-lg", colors.bg, colors.text)}>
+          <Icon className="h-4 w-4 sm:h-5 sm:w-5" />
         </div>
       </CardContent>
     </Card>

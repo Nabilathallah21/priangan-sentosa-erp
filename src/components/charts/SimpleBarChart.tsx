@@ -62,34 +62,50 @@ export function SimpleBarChart({
     return unit ? `${formatted} ${unit}` : formatted;
   };
 
+  const formatCompactCurrency = (val: number): string => {
+    const abs = Math.abs(val);
+    const sign = val < 0 ? "-" : "";
+    if (abs >= 1_000_000_000) {
+      return `${sign}Rp ${(abs / 1_000_000_000).toLocaleString("id-ID", { maximumFractionDigits: 1 })}M`;
+    }
+    if (abs >= 1_000_000) {
+      return `${sign}Rp ${(abs / 1_000_000).toLocaleString("id-ID", { maximumFractionDigits: 1 })}jt`;
+    }
+    if (abs >= 1_000) {
+      return `${sign}Rp ${Math.round(abs / 1_000).toLocaleString("id-ID")}rb`;
+    }
+    return `${sign}Rp ${Math.round(abs).toLocaleString("id-ID")}`;
+  };
+
   return (
-    <Card className="border-[#E5E7EB] bg-white shadow-none dark:border-[#334155] dark:bg-[#1E293B]">
+    <Card className="min-w-0 border-[#E5E7EB] bg-white shadow-none dark:border-[#334155] dark:bg-[#1E293B]">
       <CardHeader className="pb-2">
-        <CardTitle className="text-sm font-semibold text-[#1F2937] dark:text-[#F1F5F9]">
+        <CardTitle className="text-sm font-semibold leading-snug text-[#1F2937] dark:text-[#F1F5F9]">
           {title}
         </CardTitle>
       </CardHeader>
-      <CardContent className="h-64">
+      <CardContent className="h-56 sm:h-64 px-2 sm:px-6">
         <ResponsiveContainer width="100%" height="100%">
           <BarChart
             data={data}
-            margin={{ top: 8, right: 16, left: valueType === "currency" ? 8 : 0, bottom: 0 }}
+            margin={{ top: 8, right: 8, left: 0, bottom: 0 }}
           >
             <CartesianGrid strokeDasharray="3 3" stroke={gridColor} vertical={false} />
             <XAxis
               dataKey={xKey}
-              tick={{ fontSize: 12, fill: tickColor }}
+              minTickGap={16}
+              tick={{ fontSize: 11, fill: tickColor }}
               tickLine={false}
               axisLine={{ stroke: gridColor }}
             />
             <YAxis
-              width={valueType === "currency" ? 110 : 52}
-              tick={{ fontSize: 12, fill: tickColor }}
+              width={valueType === "currency" ? 68 : 38}
+              tick={{ fontSize: 11, fill: tickColor }}
               tickLine={false}
               axisLine={false}
               tickFormatter={(val: number) =>
                 valueType === "currency"
-                  ? formatRupiah(val)
+                  ? formatCompactCurrency(val)
                   : Math.round(val).toLocaleString("id-ID")
               }
             />

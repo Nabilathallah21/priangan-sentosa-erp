@@ -37,7 +37,7 @@ export default function AccessGatePage() {
   return (
     <div className="min-h-screen flex items-center justify-center bg-slate-50 p-4 dark:bg-background">
       <div className="fixed right-4 top-4"><ThemeToggle /></div>
-      <div className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-6 shadow-sm dark:border-[#334155] dark:bg-[#1E293B]">
+      <div className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-4 sm:p-6 shadow-sm dark:border-[#334155] dark:bg-[#1E293B]">
         <h1 className="text-lg font-semibold text-slate-900 dark:text-[#F1F5F9]">Verifikasi Akses ERP</h1>
         <p className="mt-1 text-sm text-slate-600 dark:text-[#94A3B8]">
           Masukkan kode token akses internal sebelum membuka halaman login.

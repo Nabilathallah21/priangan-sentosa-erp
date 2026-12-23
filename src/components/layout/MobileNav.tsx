@@ -37,7 +37,7 @@ export function MobileNav({ role, userName }: { role: UserRole; userName: string
         type="button"
         onClick={() => setOpen(true)}
         aria-label="Buka menu navigasi"
-        className="inline-flex h-11 w-11 items-center justify-center rounded-lg border border-[#E5E7EB] bg-white text-[#1F2937] hover:bg-[#F7F8FA] dark:border-[#334155] dark:bg-[#1E293B] dark:text-[#F1F5F9] dark:hover:bg-[#334155]"
+        className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[#E5E7EB] bg-white text-[#1F2937] hover:bg-[#F7F8FA] dark:border-[#334155] dark:bg-[#1E293B] dark:text-[#F1F5F9] dark:hover:bg-[#334155]"
       >
         <Menu className="h-5 w-5" />
       </button>
@@ -48,7 +48,7 @@ export function MobileNav({ role, userName }: { role: UserRole; userName: string
             className="fixed inset-0 bg-black/40 dark:bg-black/60"
             onClick={() => setOpen(false)}
           />
-          <aside className="relative z-10 flex w-72 max-w-[85vw] flex-col bg-white shadow-xl dark:bg-[#1E293B]">
+          <aside className="relative z-10 flex h-full w-72 max-w-[85vw] flex-col bg-white shadow-xl dark:bg-[#1E293B]">
             <div className="flex h-16 items-center justify-between border-b border-[#E5E7EB] px-4 dark:border-[#334155]">
               <div className="flex items-center gap-2.5">
                 <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#E8EEF8] text-[#526D9B] dark:bg-[#243248] dark:text-[#93B4E6]">

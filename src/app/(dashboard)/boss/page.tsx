@@ -9,9 +9,9 @@ export default async function BossDashboardPage() {
   const totalSales = summary.offlineSalesTotal + summary.onlineASalesTotal + summary.onlineBSalesTotal;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 sm:space-y-6">
       <div>
-        <h1 className="text-2xl font-bold text-[#1F2937] dark:text-[#F1F5F9]">Dashboard Perusahaan — PT Priangan Sentosa</h1>
+        <h1 className="text-xl sm:text-2xl font-bold text-[#1F2937] dark:text-[#F1F5F9]">Dashboard Perusahaan — PT Priangan Sentosa</h1>
         <p className="text-sm text-[#6B7280] dark:text-[#94A3B8]">Ringkasan stok pabrik, distribusi gudang online, penjualan, dan piutang.</p>
       </div>
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
